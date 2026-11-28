@@ -1,9 +1,9 @@
 {
-  "collected_at": "2026-01-01T00:00:12.001Z",
+  "collected_at": "2026-01-01T00:00:13.001Z",
   "correlation": {
     "invocation_id": "inv_ex_0001"
   },
-  "event_time": "2026-01-01T00:00:12.000Z",
+  "event_time": "2026-01-01T00:00:13.000Z",
   "identity": {
     "agent": "agent:helpdesk-bot",
     "delegation_chain": [
@@ -21,12 +21,12 @@
     "subject": "agent:helpdesk-bot",
     "verified_against": [
       "rec_ex_0010",
-      "rec_ex_0011"
+      "rec_ex_0012"
     ]
   },
-  "payload_digest": "sha256:c689fd2e35f6398656e3e69de11a27270732c675caee14f567db9c96b977c6b8",
-  "record_digest": "sha256:699e9414945a837b5fd19c0f7767e79e74a747bb464edd32c2eb3cdb1c29769e",
-  "record_id": "rec_ex_0012",
+  "payload_digest": "sha256:cc5abb696f12e7f448d855fbb8800af2ffdf34d320457939c0e9e2c17bc9dcab",
+  "record_digest": "sha256:3200feac22f6182afa05637fb293c810ffc249f97f7f513b154bc438422949be",
+  "record_id": "rec_ex_0013",
   "run_id": "run_ex_0001",
   "schema_version": "0.1.0",
   "source": {
@@ -35,7 +35,7 @@
   },
   "trace": {
     "parent_span_id": "0000000000000001",
-    "span_id": "000000000000000c",
+    "span_id": "000000000000000d",
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
   },
   "trust": "verified"

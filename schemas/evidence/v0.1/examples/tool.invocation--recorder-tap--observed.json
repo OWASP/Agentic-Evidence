@@ -1,10 +1,9 @@
 {
-  "collected_at": "2026-01-01T00:00:14.001Z",
+  "collected_at": "2026-01-01T00:00:15.001Z",
   "correlation": {
-    "descriptor_digest": "sha256:c1b69eb2c88ec7785b8bbd07af48803f271dce6480d2e82db4d5f8f2b5fa4378",
     "invocation_id": "inv_ex_0001"
   },
-  "event_time": "2026-01-01T00:00:14.000Z",
+  "event_time": "2026-01-01T00:00:15.000Z",
   "identity": {
     "agent": "agent:helpdesk-bot",
     "delegation_chain": [
@@ -16,14 +15,13 @@
   "kind": "tool.invocation",
   "payload": {
     "args_digest": "sha256:b1d0caf63b3dd1cad36abb5ebb91d009ac0ac0ffc3baf011087b151e8b4a31bd",
-    "descriptor_digest": "sha256:c1b69eb2c88ec7785b8bbd07af48803f271dce6480d2e82db4d5f8f2b5fa4378",
     "invocation_id": "inv_ex_0001",
     "side_effect": "external",
     "tool_name": "files.write"
   },
-  "payload_digest": "sha256:53dfd9b735529f121d1f5ea171742bc707daffcf1bfcf5d7744e187c2c9d51b1",
-  "record_digest": "sha256:389db2c6d79b721b02db5077f890aeaeac8faab93f2d8c8e5d2f339dca86eead",
-  "record_id": "rec_ex_0014",
+  "payload_digest": "sha256:f2951bbcce55e33195024286bc4b3d2e87153e4fbb1ab3b50dc0f9eedb45444b",
+  "record_digest": "sha256:ac8326ab20b903d100d1b4d8b50943c15e9b75f8f7f5711cd0bca861ee9b6594",
+  "record_id": "rec_ex_0015",
   "run_id": "run_ex_0001",
   "schema_version": "0.1.0",
   "source": {
@@ -32,7 +30,7 @@
   },
   "trace": {
     "parent_span_id": "0000000000000001",
-    "span_id": "000000000000000e",
+    "span_id": "000000000000000f",
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
   },
   "trust": "observed"

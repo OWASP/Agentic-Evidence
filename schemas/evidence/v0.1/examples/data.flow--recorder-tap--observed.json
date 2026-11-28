@@ -1,7 +1,7 @@
 {
-  "collected_at": "2026-01-01T00:00:17.001Z",
+  "collected_at": "2026-01-01T00:00:18.001Z",
   "correlation": {},
-  "event_time": "2026-01-01T00:00:17.000Z",
+  "event_time": "2026-01-01T00:00:18.000Z",
   "identity": {
     "agent": "agent:helpdesk-bot",
     "delegation_chain": [
@@ -14,11 +14,11 @@
   "payload": {
     "classification": "internal",
     "from_ref": "rec_ex_0004",
-    "to_ref": "rec_ex_0014"
+    "to_ref": "rec_ex_0015"
   },
-  "payload_digest": "sha256:ae2c63e8c3d96bb9779d934379db1f416722e9edc4cdde4c1b4561378063055c",
-  "record_digest": "sha256:fd5f1e17ba7c153752452507e851729a39522d3eeb9d0c33cfe2b86933cc34db",
-  "record_id": "rec_ex_0017",
+  "payload_digest": "sha256:1e864ef21082fadf7b96ab85631fa80be022d8880e561f3f87b6fdafbed46bfc",
+  "record_digest": "sha256:3ed8ac991de496a9a1ece41a7ed92cf1604c5d94ce6c29b4dbb5c20491768fac",
+  "record_id": "rec_ex_0018",
   "run_id": "run_ex_0001",
   "schema_version": "0.1.0",
   "source": {
@@ -27,7 +27,7 @@
   },
   "trace": {
     "parent_span_id": "0000000000000001",
-    "span_id": "0000000000000011",
+    "span_id": "0000000000000012",
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
   },
   "trust": "observed"

@@ -31,13 +31,14 @@ Trust follows the channel, as [ARCHITECTURE §4](../../../../ARCHITECTURE.md#4-t
 | `retrieval.result` | `recorder-tap` | `interception` | `observed` | [retrieval.result--recorder-tap--observed.json](retrieval.result--recorder-tap--observed.json) | |
 | `tool.descriptor.observed` | `agent-runtime` | `self-report` | `asserted` | [tool.descriptor.observed--agent-runtime--asserted.json](tool.descriptor.observed--agent-runtime--asserted.json) | `observed_via: invocation` |
 | `tool.descriptor.observed` | `recorder-tap` | `interception` | `observed` | [tool.descriptor.observed--recorder-tap--observed.json](tool.descriptor.observed--recorder-tap--observed.json) | `observed_via: list_tools` |
-| `tool.descriptor.observed` | `recorder-tap` | `reference-check` | `verified` | [tool.descriptor.observed--recorder-tap--verified.json](tool.descriptor.observed--recorder-tap--verified.json) | §4 (a): digest matches the pin. Provisional, Q2 and Q3 |
+| `tool.descriptor.observed` | `recorder-tap` | `reference-check` | `verified` | [tool.descriptor.observed--recorder-tap--verified.json](tool.descriptor.observed--recorder-tap--verified.json) | §4 (a): digest matches the pin. Provisional, Q2, Q3 and Q5 |
 | `agent.decision` | `agent-runtime` | `self-report` | `asserted` | [agent.decision--agent-runtime--asserted.json](agent.decision--agent-runtime--asserted.json) | Q4 |
 | `authz.decision` | `pdp` | `self-report` | `asserted` | [authz.decision--pdp--asserted.json](authz.decision--pdp--asserted.json) | |
 | `authz.decision` | `gateway` | `self-report` | `asserted` | [authz.decision--gateway--asserted.json](authz.decision--gateway--asserted.json) | A gateway's own log is a self-report |
-| `authz.decision` | `recorder-tap` | `reference-check` | `verified` | [authz.decision--recorder-tap--verified.json](authz.decision--recorder-tap--verified.json) | §4 (b): PDP and gateway agree. Provisional, Q2 and Q3 |
+| `authz.decision` | `recorder-tap` | `interception` | `observed` | [authz.decision--recorder-tap--observed.json](authz.decision--recorder-tap--observed.json) | Tap at the gateway |
+| `authz.decision` | `recorder-tap` | `reference-check` | `verified` | [authz.decision--recorder-tap--verified.json](authz.decision--recorder-tap--verified.json) | §4 (b): the PDP record and the gateway tap agree. Provisional, Q2, Q3 and Q5 |
 | `tool.invocation` | `agent-runtime` | `self-report` | `asserted` | [tool.invocation--agent-runtime--asserted.json](tool.invocation--agent-runtime--asserted.json) | Q4 |
-| `tool.invocation` | `recorder-tap` | `interception` | `observed` | [tool.invocation--recorder-tap--observed.json](tool.invocation--recorder-tap--observed.json) | Q4 |
+| `tool.invocation` | `recorder-tap` | `interception` | `observed` | [tool.invocation--recorder-tap--observed.json](tool.invocation--recorder-tap--observed.json) | No `descriptor_digest`, see below. Q4 |
 | `tool.result` | `tool:files.write` | `self-report` | `asserted` | [tool.result--tool-files.write--asserted.json](tool.result--tool-files.write--asserted.json) | Q4 |
 | `tool.result` | `recorder-tap` | `interception` | `observed` | [tool.result--recorder-tap--observed.json](tool.result--recorder-tap--observed.json) | Q4 |
 | `data.flow` | `recorder-tap` | `interception` | `observed` | [data.flow--recorder-tap--observed.json](data.flow--recorder-tap--observed.json) | |
@@ -50,7 +51,9 @@ File names are `<kind>--<component>--<trust>.json`, with `:` in a component name
 - **`self-report` with `observed` or `verified`.** §4 assigns trust from the channel, so a self-report is `asserted` whatever it claims.
 - **`interception` from any component other than `recorder-tap`.** §4 grants `observed` only to a recorder-controlled tap.
 - **`interception` for `run.start`, `run.end`, `input.received` and `agent.decision`.** §3.2 lists only `agent-runtime` as their emitter and defines no tap point for them.
-- **`authz.decision` from `pdp` or `gateway` at `observed`.** Neither is a recorder tap. An authorization decision reaches `verified` only through §4 (b), shown above.
+- **`authz.decision` from `pdp` or `gateway` at `observed`.** Neither is a recorder tap. The gateway's decision reaches `observed` through a tap at the gateway, shown above.
+- **`verified` built from two self-reports.** §4 (b) pairs the PDP with a gateway *tap*, so one of the two agreeing sources is an interception. The verified `authz.decision` checks the PDP record against the tap record, not against the gateway's own log.
+- **`descriptor_digest` on a tap-observed `tool.invocation`.** A tap between client and server sees `tools/call`, which carries no descriptor bytes, so it cannot observe which descriptor was used ([MCP approval binding research](../../../../docs/research/mcp-approval-binding-and-digest-provenance.md), §3.3). §3.2 permits the field, but a tap could only copy it from someone else's claim. The tap-observed invocation leaves it out; the runtime's self-reported invocation keeps it, as `asserted`.
 - **`verified` for kinds §4 gives no reference for.** §4 defines `verified` through a `reference.pin` (descriptors) or two independent sources agreeing on an `invocation_id` and decision (authorization). The examples show those two cases only.
 - **Gaps.** "Unknown" is a Gap, not a record (§4, EV-1), so it has no example here.
 
@@ -85,6 +88,14 @@ These come from writing the examples against §3 as it stands, and are raised in
    The examples use `payload.verified_against`, a list of `record_id`s.
 4. **Q4. Fields named in both places.** §3.2 lists `invocation_id` (and `caused_by` for `agent.decision`) as payload fields, and §3.1 also carries them under `correlation`.
    The examples carry both with the same value. If the schema keeps one place, the other is dropped from these files.
+5. **Q5. Whether a verifying record shares the kind it verifies.** The verified `authz.decision` (`rec_ex_0013`) is itself an `authz.decision` on `inv_ex_0001`, so under the rule in #2 that several `authz.decision` records may share an `invocation_id`, it would be counted as one more decision.
+   The verified `tool.descriptor.observed` (`rec_ex_0008`) likewise reads as one more descriptor observation.
+   The examples keep the kind; the answer probably belongs in the #6 ADR.
+
+## Fields left open
+
+- `descriptor_digest` stays a bare `sha256:` string pending #4, which proposes a profile identifier so that a pin and an observation from two producers do not compare as contradicted.
+- Which fields each channel may carry, such as the tap-observed invocation without `descriptor_digest`, depends on the #6 ADR.
 
 ## Not covered
 

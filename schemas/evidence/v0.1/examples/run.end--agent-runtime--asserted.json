@@ -1,7 +1,7 @@
 {
-  "collected_at": "2026-01-01T00:00:18.001Z",
+  "collected_at": "2026-01-01T00:00:19.001Z",
   "correlation": {},
-  "event_time": "2026-01-01T00:00:18.000Z",
+  "event_time": "2026-01-01T00:00:19.000Z",
   "identity": {
     "agent": "agent:helpdesk-bot",
     "delegation_chain": [
@@ -18,8 +18,8 @@
     "variant": "full"
   },
   "payload_digest": "sha256:80e61e4c3fae144759ae38c61b8a24576bf74bd3bf5a419b152f6bba76a6148e",
-  "record_digest": "sha256:da6a2b78eb63af7f34bba1328b2519655130ce9d6ec4d7afbe88c785cc529167",
-  "record_id": "rec_ex_0018",
+  "record_digest": "sha256:f4cc6f07046812bb1c990519e2669b482bf4b30a50e4768f30c0fc37979e0e9a",
+  "record_id": "rec_ex_0019",
   "run_id": "run_ex_0001",
   "schema_version": "0.1.0",
   "source": {
@@ -28,7 +28,7 @@
   },
   "trace": {
     "parent_span_id": "0000000000000001",
-    "span_id": "0000000000000012",
+    "span_id": "0000000000000013",
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
   },
   "trust": "asserted"
