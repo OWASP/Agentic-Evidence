@@ -1,6 +1,6 @@
 # Integrate Agentic Process Evidence
 
-Agentic Process Evidence (APE) is a protocol and implementation for governing agentic processes, such as coding or client interactions. The core protocol is logging the agent's sessions, and sigining a provenance evidence before they affect real world applications. For example, logging coding sessions and sigining them wrt the commit they have generated.
+Agentic Process Evidence (APE) is a protocol and implementation for governing agentic processes, such as coding or client interactions. The core protocol is logging the agent's sessions, and signing a provenance evidence before they affect real world applications. For example, logging coding sessions and signing them with respect to the commit they have generated.
 
 This approach creates an easy provenance and audit trail, it protects the sessions (signed) and allows for Policy as Code for the agent process management, allowing the user to intervene when some evidence breaks a policy at a gate.
 
@@ -21,9 +21,9 @@ A process evidence references many logs (`predicate.sessionsLogs`). A session be
 2. Match each `sessionsLogs[]` target to its `digest` before reading it. On mismatch, keep the reference and skip that timeline.
 3. Do not invent OpenTelemetry ids, `descriptor_digest`, `caused_by`, `side_effect`, `delegation_chain` entries, or `authz.decision`. Absence is a gap.
 
-4. Store session logs for all agentic sessions, these include data such as prompts, tool use, replies and thinking tokens, see [agentic session log](../../schemas/agentic-session-log/agentic-session-log.md)
+4. Records carry digests and references, not session content. Prompts, replies, and thinking tokens stay in the session log and are not copied into a record (see [Session log to records](#session-log-to-records)). Keeping full session content is a deployment choice that needs its own privacy review before it is enabled ([AGENTS.md](../../AGENTS.md) §2.8, [ADR-0011](../../DECISIONS.md)).
 
-5. The Agentic-process-evidence along with its session logs will be used for generating the agentic evidence.
+5. The process evidence and its session logs are the inputs for generating agentic evidence.
 
 
 
@@ -42,7 +42,7 @@ A process evidence references many logs (`predicate.sessionsLogs`). A session be
 | `owner`                               | `identity.principal`                                                                                           | Not `createdBy`.                                                                                                                     |
 | `providers[].agent.name`              | `identity.agent` on the run records                                                                            | Only when the statement has exactly one provider that names an agent. Several providers: leave it empty. Do not pick one.            |
 | session log `provider.agent.name`     | `identity.agent` on that log's records                                                                         | The session's provider, not the statement's.                                                                                         |
-| `providers[]`, session log `provider` | whole [Provider](../../schemas/agentic-process-evidence/agent-identifier.md#provider) object, by digest or ref | No v0.1 fields for harness, agent id, or models. Keep every `languageModels` entry. Do not rename `inferenceProvider` or `resolved`. |
+| `providers[]`, session log `provider` | whole [Provider](https://github.com/jfrog/agentic-process-evidence/blob/134783d5cfe4a9a40d812ad0a1a4860b6a4067cd/spec/agent-identifier.md#provider) object, by digest or ref | No v0.1 fields for harness, agent id, or models. Keep every `languageModels` entry. Do not rename `inferenceProvider` or `resolved`. |
 | —                                     | `delegation_chain`                                                                                             | Empty. `owner`, agent name, and `reviewers` are not a chain.                                                                         |
 
 
@@ -79,7 +79,7 @@ Walk `timeline[]` in source order. The overlay is `eventId`, `event`, `ts`. Ever
 
 ### Attempted, not dispatched
 
-A blocked call and a call whose response was lost both leave a `preToolUse` with no `postToolUse`. The log alone cannot tell them apart, and a later `ts` or a payload difference does not settle it (rule 3). Where the harness records the hook outcome, carry it with the record. Otherwise, whether the call left the host is a gap, not an inference. This matters because a `deny` followed by a `tool.invocation` on the same `invocation_id` evaluates to `contradicted` under ARCHITECTURE.md §4: a correctly blocked call must not read as an enforcement bypass. See #2.
+A `preToolUse` with no later record shows that the call was attempted, not that it was dispatched. A later `ts` or a payload difference does not settle it (rule 3). Where the harness records the hook outcome, carry it with the record. Otherwise, whether the call was dispatched is a gap, not an inference. The gap rule is proposed in [#47](https://github.com/OWASP/Agentic-Evidence/issues/47). Until it is accepted, this document makes no dispatch claim from a `preToolUse` alone.
 
 ### Agent outcome statements
 
@@ -94,9 +94,33 @@ If such a kind is added, it is emitted by `agent-runtime` on `self-report`, so i
 
 `session_id` in the payload is carried source data. v0.1 has no session field, and it is not `run_id`. When `conversation_id` repeats `sessionId`, do not mint a second id. `parentSessionId` is not `parent_span_id` and not `caused_by`. `path_hashes` are file fingerprints, not `descriptor_digest` or `output_digest`. Emit `agent.decision` only when a source field names the earlier event. A later `ts` does not.
 
-Harness-emitted events use component `agent-runtime`. Use `tool:<name>` only when the tool itself emitted the record. The APE runtime tool is not `recorder-tap`.
+Harness-emitted events use component `agent-runtime`. Use `tool:<name>` only when the tool itself emitted the record. The [APE runtime tool](https://github.com/jfrog/agentic-process-evidence/blob/134783d5cfe4a9a40d812ad0a1a4860b6a4067cd/spec/agent-runtime-tool.md) is not `recorder-tap`.
+
+## Session log to records
+
+Applies to each `sessionsLogs[]` target after rule 2 matches. Only the fields below leave the log. The log's own schema is in the [APE session log spec](https://github.com/jfrog/agentic-process-evidence/blob/134783d5cfe4a9a40d812ad0a1a4860b6a4067cd/spec/agentic-session-log.md).
+
+| Session log field | Evidence field | Rule |
+| --- | --- | --- |
+| `sessionId` | `payload.session_id` on that log's records | Carried source data (see Agent outcome statements). Not `run_id`, not a correlation key. |
+| `parentSessionId` | none | Not `parent_span_id`, not `caused_by`. |
+| `affectedEntities[]` | compared with `subject[].digest` | On disagreement, project both. Neither becomes `verified`. |
+| `provider` | `identity.agent` on that log's records | The session's provider, not the statement's. |
+| `timeline[].eventId` | source reference for dedup and citation | Field name not yet in the v0.1 schema. |
+| `timeline[].ts` | `event_time` | ISO 8601. |
+| `timeline[].event` | record kind | See Timeline to records. |
+| `timeline[].tool_use_id` | `correlation.invocation_id` | Only when present. Otherwise empty. |
+| `timeline[].tool_input` | `args_digest` | Digest only. Only when present. |
+| `timeline[].prompt` | `input.received` digest | Digest only. No raw text. |
+| `timeline[].text` (`afterAgentResponse`) | none | Stays in the log. |
+| `timeline[].path_hashes` | none | File fingerprints, not `descriptor_digest` or `output_digest`. |
+| Thinking tokens and reasoning, where present | none | Stays in the log. |
+
+Full session content (prompts, replies, thinking tokens) in stored logs is a deployment choice. It needs its own privacy review before it is enabled ([AGENTS.md](../../AGENTS.md) §2.8, [ADR-0011](../../DECISIONS.md)). This document does not make that choice.
 
 ## Example
+
+> **Provisional.** Written against Proposed ADR-0002–0006; field names may change.
 
 A `preToolUse` whose log digest already matched. The recorder assigns `record_id`, `run_id`, `collected_at`, `payload_digest`, and `record_digest`. No `trace` in the source. No `tool_input`, so no `args_digest`. `delegation_chain` is empty on purpose.
 
