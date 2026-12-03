@@ -30,7 +30,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 
 # Digest fields are "sha256:" followed by sixty four lowercase hex characters.
 _DIGEST = r"^sha256:[0-9a-f]{64}$"
-Digest = Annotated[str, Field(pattern=_DIGEST)]
+Digest = Annotated[str, Field(pattern=_DIGEST, max_length=71)]
 
 
 def _enum_value(enum_cls: type[StrEnum]) -> BeforeValidator:
@@ -127,6 +127,8 @@ class Source(_Strict):
     def _validate_component(cls, value: str) -> str:
         """Accept only the named components or a tool name after ``tool:``."""
         if value.startswith("tool:") and len(value) > len("tool:"):
+            if "\n" in value or "\r" in value:
+                raise ValueError(f"tool component must not contain a line break: {value!r}")
             return value
         try:
             SourceComponent(value)
