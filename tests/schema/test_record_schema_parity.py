@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Real parity between the hand written record schema and the pydantic model.
+
+ADR-0003 makes ``schemas/evidence/v0.1/record.schema.json`` the canonical
+contract; the pydantic models mirror it. A generated schema cannot detect drift
+because it changes whenever the model changes. This test instead requires every
+hand written example to pass both artifacts, and every deliberately absent
+combination from ``examples/README.md`` to fail both.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+import pytest
+
+from agentic_evidence.model.record import EvidenceRecord
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_PATH = REPO_ROOT / "schemas" / "evidence" / "v0.1" / "record.schema.json"
+EXAMPLES_DIR = REPO_ROOT / "schemas" / "evidence" / "v0.1" / "examples"
+EXAMPLE_FILES = sorted(EXAMPLES_DIR.glob("*.json"))
+INVALID_FILES = sorted((Path(__file__).resolve().parent / "fixtures" / "invalid").glob("*.json"))
+
+
+def _load(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _errors(validator: jsonschema.Draft202012Validator, raw: dict[str, Any]) -> str:
+    found = sorted(validator.iter_errors(raw), key=lambda e: list(e.path))
+    return "; ".join(f"{list(e.path)!r}: {e.message}" for e in found)
+
+
+@pytest.fixture(scope="module")
+def validator() -> jsonschema.Draft202012Validator:
+    schema = _load(SCHEMA_PATH)
+    jsonschema.Draft202012Validator.check_schema(schema)
+    return jsonschema.Draft202012Validator(schema)
+
+
+def test_schema_is_a_valid_draft_2020_12_schema() -> None:
+    """The canonical schema validates under the draft it declares."""
+    schema = _load(SCHEMA_PATH)
+    jsonschema.Draft202012Validator.check_schema(schema)
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+
+
+def test_schema_has_a_urn_id_and_no_remote_refs() -> None:
+    """The published contract is addressable offline and resolves locally."""
+    raw = SCHEMA_PATH.read_text(encoding="utf-8")
+    schema = _load(SCHEMA_PATH)
+    assert re.fullmatch(r"urn:[A-Za-z0-9-]+:.+", schema["$id"]), schema["$id"]
+    refs = re.findall(r'"\$ref":\s*"([^"]+)"', raw)
+    assert refs, "expected local definitions to be referenced"
+    assert all(ref.startswith("#/$defs/") for ref in refs)
+    assert not re.search(r'"\$ref":\s*"https?://', raw)
+
+
+@pytest.mark.parametrize("path", EXAMPLE_FILES, ids=lambda p: p.name)
+def test_example_accepted_by_schema_and_model(
+    path: Path, validator: jsonschema.Draft202012Validator
+) -> None:
+    """The canonical schema and the model accept the same valid fixture."""
+    raw = _load(path)
+    EvidenceRecord(**raw)
+    assert not _errors(validator, raw), _errors(validator, raw)
+
+
+@pytest.mark.parametrize("path", INVALID_FILES, ids=lambda p: p.name)
+def test_invalid_fixture_rejected_by_schema_and_model(
+    path: Path, validator: jsonschema.Draft202012Validator
+) -> None:
+    """A combination rejected by the model is also rejected by the schema."""
+    raw = _load(path)
+    with pytest.raises((ValueError, TypeError)):
+        EvidenceRecord(**raw)
+    assert _errors(validator, raw), "schema accepted a deliberately absent combination"

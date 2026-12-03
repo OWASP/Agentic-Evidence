@@ -2,7 +2,7 @@
 
 The live state of the project. Whoever picks this up next — human or agent — starts here. **Update this file in every PR that changes project state.**
 
-_Last updated: 2026-11-08_
+_Last updated: 2026-12-03_
 
 ---
 
@@ -49,9 +49,9 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 
 ### M1 — Schema v0.1 and models
 - [ ] `schemas/evidence/v0.1/`: `record`, `gap`, `claim`, `bundle-manifest` schemas (draft 2020-12).
-- [ ] Pydantic models in `src/agentic_evidence/model/`.
-- [ ] Canonical serializer (sorted keys, fixed float format) + `record_digest`.
-- [ ] Parity test, fixture validation, hypothesis test for canonical round-trip.
+- [ ] Pydantic models in `src/agentic_evidence/model/` (record models in `model/record.py`, with parity and digest tests under `tests/schema/`; `gap`, `claim`, and `bundle-manifest` models still open).
+- [ ] Canonical serializer (sorted keys, fixed float format) + `record_digest` (in `model/record.py`; reproduces the digests the examples already carry).
+- [ ] Parity test, fixture validation, hypothesis test for canonical round-trip (parity and digest tests done; hypothesis round-trip still open).
 
 **Accept when:** `make schema-check` validates hand-written example records for every kind in ARCHITECTURE §3.2; parity test passes; digests stable across runs and OSes in CI matrix (ubuntu, macos).
 
@@ -124,6 +124,8 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-03 | YuvrajVerma09arch | Review follow ups on #43: `record_digest` hashes the parsed record as received, so an explicit empty list differs from an absent field; channel now determines trust, interception is restricted to recorder-tap, source components are validated, and negative fixtures cover the combinations listed as absent in examples/README.md; hand written `record.schema.json` (draft 2020-12, URN id, local refs only) replaces the generated-schema test with two-way parity; ADR-0003 status note removed | `gap`/`claim`/`bundle-manifest` schemas, DT-3 canonical form, ADR-0015 verifying payload shape, GitHub signing key registration |
+| 2026-12-02 | YuvrajVerma09arch | Pydantic v2 record models in `src/agentic_evidence/model/record.py` mirroring §3.1 and §3.2 (strict, `extra="forbid"`), a canonical serializer and `record_digest` that reproduces the digests the examples carry, and `tests/schema/` parity tests: all 19 examples construct, digest match, kind and payload agree, and tampered copies are rejected; `jsonschema` added as a dev dependency and `pydantic` as the first runtime dependency (EN-6). JSON Schema files are still pending, so M1 is not complete | `record` JSON Schema, then `gap`/`claim`/`bundle-manifest` schemas and models; hypothesis round-trip |
 | 2026-11-28 | AngeYobo | Example records for every §3.2 kind in `schemas/evidence/v0.1/examples/` (#27): 19 files from one synthetic run, coverage table kind × channel × trust, five open questions on §3; no schema yet, so M1 is not complete | M1 schemas validate the examples; answers to the open questions in #27 |
 | 2026-11-14 | paolocostanzo | Research write-up `docs/research/mcp-approval-binding-and-digest-provenance.md` (#5 points 2 and 3) and index line in `docs/research/README.md`; no milestone state change | #6 ADR; S2/S3 specs issue; #4 for digest bytes |
 | 2026-11-08 | Claude Code (with SyedDS) | M0 governance docs, issue forms, PR template, CODEOWNERS, empty package, CI + secret scan + Dependabot, doc-link test; target directory layout with milestone placeholders; CLAUDE.md made local-only (git-ignored); removed redundant GETTING_STARTED.md and ROADMAP.md | PR + maintainer settings, issue #1 reply |
