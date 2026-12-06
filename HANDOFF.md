@@ -115,7 +115,7 @@ M1 schema work can start in parallel, because schema 0.x is explicitly unstable,
 | Q3 | Streamlit or static bundle viewer? (OD-2) | Contributors | M4 |
 | Q4 | Default G-TIME-001 skew tolerance — 5s reasonable? | Contributors | M3 |
 | Q5 | Should `side_effect` classification be in the descriptor, the invocation, or both? | Contributors | M3 |
-| Q6 | Define an "influence evidence ladder": levels between "B followed A" and "A caused B" (temporal only, same trace, asserted `caused_by`, observed data flow, verified), so S2 can't be read as a causal claim. Fits inside the four claim statuses or needs an ADR? | Contributors | M1 schema for `caused_by`, M3 S2 |
+| Q6 | Define an "influence evidence ladder": levels between "B followed A" and "A caused B" (temporal only, same trace, asserted `caused_by`, observed data flow, verified), so S2 can't be read as a causal claim. Fits inside the four claim statuses or needs an ADR? Research input: [Influence evidence classes](docs/research/influence-evidence-ladder.md) (#39, #23) proposes that it fits the four statuses, that `caused_by` stays a plain list of record IDs for asserted attribution, and that `data.flow` carries observed lineage. Not yet a decision; final statuses depend on ADR-0015 (#42). | Maintainers | M1 schema for `caused_by`, M3 S2 |
 | Q7 | Move ADRs to `docs/adr/NNNN-*.md` now (one file per ADR, easier review) or at ~20 ADRs as OD-6 suggests? | Maintainers | No |
 
 ## 5. Session log
@@ -124,7 +124,11 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-05 | syedDS | HANDOFF Q6 and glossary "Influence" entry point to `docs/research/influence-evidence-ladder.md` (#39, #23); Q6 stays open for a maintainer decision; no milestone state change | Decide Q6 alongside ADR-0015 (#42); `caused_by` shape in the M1 schema (#43) |
 | 2026-11-30 | paolocostanzo | ADR-0015 in `DECISIONS.md` (#6), status Proposed: declared provenance for envelope fields, payload fields may not differ from the record's trust (per-kind, per-channel allowlist in M1), verifying records name the fields they checked and do not count as records of their kind, carrying elements with the fail-closed default and the comparison check, redefined claim-status semantics; no schema files touched and no milestone state change | ARCHITECTURE §3–§7 and glossary once ADR-0015 and ADR-0016 (#41) are both merged; allowlist entries and verifying-record fields in the M1 schema; expected statuses in #21 and #2 re-checked against clause 5 |
+
+| 2026-11-29 | jacob-git | Research write-up `docs/research/influence-evidence-ladder.md` (#23, HANDOFF Q6) and index line in `docs/research/README.md`; no milestone state change | Maintainer updates HANDOFF Q6 and `docs/glossary.md`; M1 schema PR for `caused_by`; S2 spec issue |
+| 2026-11-28 | rahulsjha | Research write-up `docs/research/acs-mapping.md` (#15): ACS v0.1.0 outputs mapped to v0.1 record kinds, trust per record, gaps, questions for the ACS maintainers; index line in `docs/research/README.md`; no milestone state change | Schema-change issue for `modify`/`ask`/decision-failure representation; ADR naming ACS as a source when OD-5 is taken up |
 | 2026-11-28 | AngeYobo | Example records for every §3.2 kind in `schemas/evidence/v0.1/examples/` (#27): 19 files from one synthetic run, coverage table kind × channel × trust, five open questions on §3; no schema yet, so M1 is not complete | M1 schemas validate the examples; answers to the open questions in #27 |
 | 2026-11-14 | paolocostanzo | Research write-up `docs/research/mcp-approval-binding-and-digest-provenance.md` (#5 points 2 and 3) and index line in `docs/research/README.md`; no milestone state change | #6 ADR; S2/S3 specs issue; #4 for digest bytes |
 | 2026-11-08 | Claude Code (with SyedDS) | M0 governance docs, issue forms, PR template, CODEOWNERS, empty package, CI + secret scan + Dependabot, doc-link test; target directory layout with milestone placeholders; CLAUDE.md made local-only (git-ignored); removed redundant GETTING_STARTED.md and ROADMAP.md | PR + maintainer settings, issue #1 reply |

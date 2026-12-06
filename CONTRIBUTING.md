@@ -140,7 +140,9 @@ Where relevant, state:
 - **Limitations:** what the evidence does not establish.
 
 An OpenTelemetry span, application log, agent-generated explanation, or tool response is not independently verified proof by default.
+### Signed commits
 
+`main` requires verified commit signatures. Sign every commit before you open a PR. SSH signing is the simplest option: see GitHub's guide to [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits). If your PR has unsigned commits, squash them into one signed commit (`git reset --soft origin/main && git commit -S`) and force-push.
 ## Local Setup and Checks
 
 Prerequisites: Git and [uv](https://docs.astral.sh/uv/).
