@@ -100,6 +100,18 @@ def _to_seed_int(value: object) -> object:
 SeedInt = Annotated[int, BeforeValidator(_to_seed_int)]
 
 
+def _to_str_tuple(value: object) -> object:
+    """Store a JSON array as a tuple so frozen models cannot be mutated in place."""
+    if isinstance(value, tuple):
+        return value
+    if isinstance(value, list):
+        return tuple(value)
+    raise TypeError(f"{type(value).__name__} is not a valid string list")
+
+
+StringTuple = Annotated[tuple[str, ...], BeforeValidator(_to_str_tuple)]
+
+
 class _Strict(BaseModel):
     """Base for every model: reject unknown fields and forbid coerced types."""
 
@@ -202,7 +214,7 @@ class Correlation(_Strict):
     """
 
     invocation_id: Annotated[str, Field(min_length=1)] | None = None
-    caused_by: list[str] = []
+    caused_by: StringTuple = ()
     descriptor_digest: Digest | None = None
 
     @field_validator("invocation_id", mode="before")
@@ -225,7 +237,7 @@ class Identity(_Strict):
 
     principal: str = Field(min_length=1)
     agent: str = Field(min_length=1)
-    delegation_chain: list[str] = []
+    delegation_chain: StringTuple = ()
 
 
 # Kind specific payloads
@@ -262,13 +274,13 @@ class ToolDescriptorObservedPayload(_Strict):
     descriptor_ref: str = Field(min_length=1)
     observed_via: Literal["list_tools", "invocation"]
     # Only a verified record lists what it checked (section 4, Q3).
-    verified_against: list[str] | None = None
+    verified_against: StringTuple | None = None
 
 
 class AgentDecisionPayload(_Strict):
     chosen_action: str = Field(min_length=1)
     rationale_ref: str = Field(min_length=1)
-    caused_by: list[str] = []
+    caused_by: StringTuple = ()
 
 
 class AuthzDecisionPayload(_Strict):
@@ -277,7 +289,7 @@ class AuthzDecisionPayload(_Strict):
     policy_id: str = Field(min_length=1)
     policy_digest: Digest
     subject: str = Field(min_length=1)
-    verified_against: list[str] | None = None
+    verified_against: StringTuple | None = None
 
 
 class ToolInvocationPayload(_Strict):
@@ -351,7 +363,7 @@ class EvidenceRecord(_Strict):
     payload: Payload
     payload_digest: Digest
     record_digest: Digest
-    taxonomy_refs: list[str] = []
+    taxonomy_refs: StringTuple = ()
 
     @field_validator("event_time", "collected_at")
     @classmethod

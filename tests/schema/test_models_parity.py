@@ -70,6 +70,15 @@ def test_example_payload_digest_is_reproduced(path: Path) -> None:
     assert payload_digest(raw["payload"]) == raw["payload_digest"]
 
 
+def test_list_fields_are_immutable_tuples() -> None:
+    """JSON arrays arrive as lists but are stored as tuples under frozen models."""
+    by_name = {p.name: p for p in EXAMPLE_FILES}
+    record = EvidenceRecord(**_load(by_name["agent.decision--agent-runtime--asserted.json"]))
+    assert isinstance(record.correlation.caused_by, tuple)
+    with pytest.raises(AttributeError):
+        record.correlation.caused_by.append("rec_ex_9999")  # type: ignore[attr-defined]
+
+
 def test_record_digest_distinguishes_explicit_empty_list_from_absent_field() -> None:
     """A field written as an empty list hashes differently from one left out."""
     base = _load(EXAMPLE_FILES[0])
