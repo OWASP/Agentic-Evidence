@@ -115,7 +115,7 @@ M1 schema work can start in parallel, because schema 0.x is explicitly unstable,
 | Q3 | Streamlit or static bundle viewer? (OD-2) | Contributors | M4 |
 | Q4 | Default G-TIME-001 skew tolerance — 5s reasonable? | Contributors | M3 |
 | Q5 | Should `side_effect` classification be in the descriptor, the invocation, or both? | Contributors | M3 |
-| Q6 | Define an "influence evidence ladder": levels between "B followed A" and "A caused B" (temporal only, same trace, asserted `caused_by`, observed data flow, verified), so S2 can't be read as a causal claim. Fits inside the four claim statuses or needs an ADR? | Contributors | M1 schema for `caused_by`, M3 S2 |
+| Q6 | Define an "influence evidence ladder": levels between "B followed A" and "A caused B" (temporal only, same trace, asserted `caused_by`, observed data flow, verified), so S2 can't be read as a causal claim. Fits inside the four claim statuses or needs an ADR? Research input: [Influence evidence classes](docs/research/influence-evidence-ladder.md) (#39, #23) proposes that it fits the four statuses, that `caused_by` stays a plain list of record IDs for asserted attribution, and that `data.flow` carries observed lineage. Not yet a decision; final statuses depend on ADR-0015 (#42). | Maintainers | M1 schema for `caused_by`, M3 S2 |
 | Q7 | Move ADRs to `docs/adr/NNNN-*.md` now (one file per ADR, easier review) or at ~20 ADRs as OD-6 suggests? | Maintainers | No |
 
 ## 5. Session log
