@@ -29,7 +29,8 @@ INVALID_FILES = sorted((Path(__file__).resolve().parent / "fixtures" / "invalid"
 
 
 def _load(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return loaded
 
 
 def _errors(validator: jsonschema.Draft202012Validator, raw: dict[str, Any]) -> str:

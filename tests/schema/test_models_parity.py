@@ -19,7 +19,9 @@ contract. This test checks:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -39,8 +41,9 @@ INVALID_DIR = Path(__file__).resolve().parent / "fixtures" / "invalid"
 INVALID_FILES = sorted(INVALID_DIR.glob("*.json"))
 
 
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+def _load(path: Path) -> dict[str, Any]:
+    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return loaded
 
 
 def test_examples_are_present() -> None:
@@ -125,7 +128,9 @@ def test_every_record_kind_has_an_example() -> None:
         "seed_wrong_type",
     ],
 )
-def test_tampered_examples_are_rejected(mutate) -> None:
+def test_tampered_examples_are_rejected(
+    mutate: Callable[[dict[str, Any]], dict[str, Any]],
+) -> None:
     """Tampering the models would accept is a parity bug; each must fail to construct."""
     base = _load(EXAMPLE_FILES[0])
     with pytest.raises((ValueError, TypeError)):
