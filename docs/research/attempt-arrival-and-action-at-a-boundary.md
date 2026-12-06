@@ -50,7 +50,7 @@ Out of scope: **detectability** (prior results are motivation, not evidence for 
    This pairing by order and port checks the study's logs. It is not a link under AR §5, which builds edges only from explicit fields.
    For §3.5, §3.6 and §4, every command shown in the transcripts and session files was parsed.
    Each count was computed twice, by a second script or by a hand read. Counts from transcripts are lower bounds.
-   The check scripts are attached to the pull request that added this file.
+   The check scripts are attached to [pull request #50](https://github.com/OWASP/Agentic-Evidence/pull/50), which added this file, as `check_scripts_for_pr.zip` (SHA-256 `3415fe8cba584c7ccb060f1313c766c98ac2f6749d0b9144487fc480f4bbab4f`).
 
 No transcript text is copied here, and no code was added to this repository.
 
