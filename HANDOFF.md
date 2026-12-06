@@ -124,6 +124,7 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-06 | sandeep-dhuri | Research write-up `docs/research/attempt-arrival-and-action-at-a-boundary.md` (#24), index line in `docs/research/README.md` and research line in `README.md`. No milestone state change | #26 and ADR-0017 (#48) for the `tool.dispatch` and `effect.observation` candidates, #6 for claims on asserted records, and the dropped-events scenario candidate after v0.1 (section 4 of the write-up) |
 | 2026-12-05 | syedDS | HANDOFF Q6 and glossary "Influence" entry point to `docs/research/influence-evidence-ladder.md` (#39, #23); Q6 stays open for a maintainer decision; no milestone state change | Decide Q6 alongside ADR-0015 (#42); `caused_by` shape in the M1 schema (#43) |
 | 2026-11-30 | paolocostanzo | ADR-0015 in `DECISIONS.md` (#6), status Proposed: declared provenance for envelope fields, payload fields may not differ from the record's trust (per-kind, per-channel allowlist in M1), verifying records name the fields they checked and do not count as records of their kind, carrying elements with the fail-closed default and the comparison check, redefined claim-status semantics; no schema files touched and no milestone state change | ARCHITECTURE §3–§7 and glossary once ADR-0015 and ADR-0016 (#41) are both merged; allowlist entries and verifying-record fields in the M1 schema; expected statuses in #21 and #2 re-checked against clause 5 |
 
