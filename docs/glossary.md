@@ -76,7 +76,7 @@ A claim that one input (for example a retrieved document) affected a later actio
 Correlation is not causation.
 A shared trace or a later timestamp does not establish influence.
 Only an explicit `caused_by` link can, and its trust is the trust of the record that asserts it.
-A finer-grained "influence evidence ladder" is an open question (HANDOFF.md Q6).
+A finer-grained "influence evidence ladder" is proposed in [Influence evidence classes](research/influence-evidence-ladder.md) (#39). It separates the relation type (temporal order, shared trace, asserted `caused_by`, observed `data.flow`) from the trust of the record, and treats observed lineage as showing that content was reachable, not that it influenced the action. It is research input, not an accepted decision (HANDOFF.md Q6).
 
 ## Scenarios
 
