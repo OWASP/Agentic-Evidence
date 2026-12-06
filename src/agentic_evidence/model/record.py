@@ -7,15 +7,18 @@ validated two ways:
 
 * by ``tests/schema/test_models_parity.py``, which loads every hand written example
   record and kebab-case checks it against these models, and rejects tampered copies;
-* by ``canonical_json`` and ``record_digest``, which reproduce the digests the
-  examples already carry. ``canonical_json`` is a stand-in for the canonical form
-  still open as DT-3; ``record_digest`` hashes the parsed record as received so an
-  explicitly written empty list differs from an absent field.
+* by ``canonical_json``, ``record_digest`` and ``payload_digest``, which reproduce
+  the digests the examples already carry. ``canonical_json`` is a stand-in for the
+  canonical form still open as DT-3; the digest helpers hash the parsed object as
+  received so an explicitly written empty list differs from an absent field.
 
 Strictness removes the coercion the examples warn about (for example ``"trust":
 "Observed"``), and ``extra="forbid"`` rejects fields the schema does not define.
 ``trust`` has no default: the recorder assigns it (ARCHITECTURE section 4), so a
 record built without it fails to construct.
+
+The models check shape only. They do not compare a digest against the content
+it was computed from; that belongs to the recorder (M2) and ``ae verify`` (M4).
 """
 
 from __future__ import annotations
@@ -445,6 +448,23 @@ def record_digest(record: Mapping[str, object]) -> str:
     return f"sha256:{digest}"
 
 
+def payload_digest(payload: Mapping[str, object]) -> str:
+    """``sha256:`` over the canonical form of the parsed payload as received.
+
+    All 19 hand written examples reproduce their ``payload_digest`` this way.
+    Pass the parsed payload object, not a model dump, so an explicitly written
+    empty list hashes differently from an absent field, as in ``record_digest``.
+
+    The models check shape only. Nothing here compares a digest against the
+    content it was computed from; that checking belongs to the recorder (M2),
+    which stamps digests at ingest, and to ``ae verify`` (M4), which recomputes
+    them. A record can therefore carry a stale ``payload_digest`` and still
+    construct, until one of those stages checks it.
+    """
+    digest = hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
+    return f"sha256:{digest}"
+
+
 __all__ = [
     "AgentDecisionPayload",
     "AuthzDecisionPayload",
@@ -466,5 +486,6 @@ __all__ = [
     "Trace",
     "TrustLevel",
     "canonical_json",
+    "payload_digest",
     "record_digest",
 ]

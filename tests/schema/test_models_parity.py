@@ -27,6 +27,7 @@ from agentic_evidence.model.record import (
     _KIND_TO_PAYLOAD,
     EvidenceRecord,
     RecordKind,
+    payload_digest,
     record_digest,
 )
 
@@ -60,6 +61,13 @@ def test_example_record_digest_is_reproduced(path: Path) -> None:
     """Hashing the parsed record as received reproduces its existing digest."""
     raw = _load(path)
     assert record_digest(raw) == raw["record_digest"]
+
+
+@pytest.mark.parametrize("path", EXAMPLE_FILES, ids=lambda p: p.name)
+def test_example_payload_digest_is_reproduced(path: Path) -> None:
+    """Hashing the parsed payload reproduces the digest each example carries."""
+    raw = _load(path)
+    assert payload_digest(raw["payload"]) == raw["payload_digest"]
 
 
 def test_record_digest_distinguishes_explicit_empty_list_from_absent_field() -> None:

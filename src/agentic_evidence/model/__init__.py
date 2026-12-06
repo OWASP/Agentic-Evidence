@@ -5,7 +5,8 @@ from agentic_evidence.model.record import (
     EvidenceRecord,
     RecordKind,
     canonical_json,
+    payload_digest,
     record_digest,
 )
 
-__all__ = ["EvidenceRecord", "RecordKind", "canonical_json", "record_digest"]
+__all__ = ["EvidenceRecord", "RecordKind", "canonical_json", "payload_digest", "record_digest"]
