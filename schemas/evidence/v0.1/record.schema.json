@@ -1,0 +1,859 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1.0:record",
+  "title": "Evidence record, schema v0.1.0",
+  "description": "Canonical hand written schema (ADR-0003). The pydantic models in src/agentic_evidence/model/record.py mirror it and are checked against it by tests/schema/test_record_schema_parity.py.",
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "maxLength": 71
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nullableDigest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/digest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nullableStringList": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/stringList"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sourceComponent": {
+      "anyOf": [
+        {
+          "enum": [
+            "agent-runtime",
+            "retriever",
+            "pdp",
+            "gateway",
+            "recorder-tap",
+            "scenario-fixture"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^tool:.+$",
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component",
+        "channel"
+      ],
+      "properties": {
+        "component": {
+          "$ref": "#/$defs/sourceComponent"
+        },
+        "channel": {
+          "enum": [
+            "self-report",
+            "interception",
+            "reference-check"
+          ]
+        }
+      }
+    },
+    "trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trace_id",
+        "span_id"
+      ],
+      "properties": {
+        "trace_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "span_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "parent_span_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "invocation_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "caused_by": {
+          "$ref": "#/$defs/stringList"
+        },
+        "descriptor_digest": {
+          "$ref": "#/$defs/nullableDigest"
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "principal",
+        "agent"
+      ],
+      "properties": {
+        "principal": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "agent": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "delegation_chain": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    },
+    "runStartPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scenario_id",
+        "variant",
+        "seed",
+        "status"
+      ],
+      "properties": {
+        "scenario_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "variant": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "status": {
+          "const": "started"
+        }
+      }
+    },
+    "runEndPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scenario_id",
+        "variant",
+        "seed",
+        "status"
+      ],
+      "properties": {
+        "scenario_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "variant": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "status": {
+          "const": "completed"
+        }
+      }
+    },
+    "inputReceivedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_digest",
+        "input_ref"
+      ],
+      "properties": {
+        "input_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "input_ref": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "retrievalResultPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "doc_id",
+        "source_uri",
+        "content_digest"
+      ],
+      "properties": {
+        "doc_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "source_uri": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "content_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "toolDescriptorObservedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool_name",
+        "descriptor_digest",
+        "descriptor_ref",
+        "observed_via"
+      ],
+      "properties": {
+        "tool_name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "descriptor_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "descriptor_ref": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "observed_via": {
+          "enum": [
+            "list_tools",
+            "invocation"
+          ]
+        },
+        "verified_against": {
+          "$ref": "#/$defs/nullableStringList"
+        }
+      }
+    },
+    "agentDecisionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chosen_action",
+        "rationale_ref"
+      ],
+      "properties": {
+        "chosen_action": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "rationale_ref": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "caused_by": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    },
+    "authzDecisionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invocation_id",
+        "decision",
+        "policy_id",
+        "policy_digest",
+        "subject"
+      ],
+      "properties": {
+        "invocation_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "decision": {
+          "enum": [
+            "allow",
+            "deny"
+          ]
+        },
+        "policy_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "policy_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "subject": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "verified_against": {
+          "$ref": "#/$defs/nullableStringList"
+        }
+      }
+    },
+    "toolInvocationPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invocation_id",
+        "tool_name",
+        "args_digest",
+        "side_effect"
+      ],
+      "properties": {
+        "invocation_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "tool_name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "args_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "side_effect": {
+          "enum": [
+            "none",
+            "internal",
+            "external"
+          ]
+        },
+        "descriptor_digest": {
+          "$ref": "#/$defs/nullableDigest"
+        }
+      }
+    },
+    "toolResultPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invocation_id",
+        "status",
+        "output_digest"
+      ],
+      "properties": {
+        "invocation_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "output_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "dataFlowPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_ref",
+        "to_ref",
+        "classification"
+      ],
+      "properties": {
+        "from_ref": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "to_ref": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "classification": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "pinSubject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "tool_name"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "tool_name": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "referencePinPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "expected_digest",
+        "pin_source"
+      ],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/pinSubject"
+        },
+        "expected_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "pin_source": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "run_id",
+    "kind",
+    "source",
+    "trust",
+    "event_time",
+    "collected_at",
+    "trace",
+    "correlation",
+    "identity",
+    "payload",
+    "payload_digest",
+    "record_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "record_id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "run_id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "kind": {
+      "enum": [
+        "run.start",
+        "run.end",
+        "input.received",
+        "retrieval.result",
+        "tool.descriptor.observed",
+        "agent.decision",
+        "authz.decision",
+        "tool.invocation",
+        "tool.result",
+        "data.flow",
+        "reference.pin"
+      ]
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "trust": {
+      "enum": [
+        "asserted",
+        "observed",
+        "verified"
+      ]
+    },
+    "event_time": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "collected_at": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "trace": {
+      "$ref": "#/$defs/trace"
+    },
+    "correlation": {
+      "$ref": "#/$defs/correlation"
+    },
+    "identity": {
+      "$ref": "#/$defs/identity"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "payload_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "record_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "taxonomy_refs": {
+      "$ref": "#/$defs/stringList"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "run.start"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/runStartPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "run.end"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/runEndPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "input.received"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/inputReceivedPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "retrieval.result"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/retrievalResultPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "tool.descriptor.observed"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/toolDescriptorObservedPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "agent.decision"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/agentDecisionPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "authz.decision"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/authzDecisionPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "tool.invocation"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/toolInvocationPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "tool.result"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/toolResultPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "data.flow"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/dataFlowPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "reference.pin"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/referencePinPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "channel": {
+                "const": "self-report"
+              }
+            },
+            "required": [
+              "channel"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trust": {
+            "const": "asserted"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "channel": {
+                "const": "interception"
+              }
+            },
+            "required": [
+              "channel"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trust": {
+            "const": "observed"
+          },
+          "source": {
+            "properties": {
+              "component": {
+                "const": "recorder-tap"
+              }
+            }
+          },
+          "kind": {
+            "enum": [
+              "retrieval.result",
+              "tool.descriptor.observed",
+              "authz.decision",
+              "tool.invocation",
+              "tool.result",
+              "data.flow"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "channel": {
+                "const": "reference-check"
+              }
+            },
+            "required": [
+              "channel"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trust": {
+            "const": "verified"
+          },
+          "kind": {
+            "enum": [
+              "tool.descriptor.observed",
+              "authz.decision"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "tool.invocation"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "properties": {
+              "source": {
+                "properties": {
+                  "channel": {
+                    "const": "interception"
+                  }
+                },
+                "required": [
+                  "channel"
+                ]
+              }
+            },
+            "required": [
+              "source"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "not": {
+              "required": [
+                "descriptor_digest"
+              ]
+            }
+          },
+          "correlation": {
+            "not": {
+              "required": [
+                "descriptor_digest"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

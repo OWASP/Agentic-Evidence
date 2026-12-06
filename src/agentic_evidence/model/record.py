@@ -1,0 +1,436 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Pydantic v2 models mirroring the evidence schema (ADR-0003).
+
+The JSON Schema is the canonical contract (ADR-0003); these models are written to
+match it. Until ``schemas/evidence/v0.1/*.schema.json`` lands at M1, the models are
+validated two ways:
+
+* by ``tests/schema/test_models_parity.py``, which loads every hand written example
+  record and kebab-case checks it against these models, and rejects tampered copies;
+* by ``canonical_json`` and ``record_digest``, which reproduce the digests the
+  examples already carry. ``canonical_json`` is a stand-in for the canonical form
+  still open as DT-3; ``record_digest`` hashes the parsed record as received so an
+  explicitly written empty list differs from an absent field.
+
+Strictness removes the coercion the examples warn about (for example ``"trust":
+"Observed"``), and ``extra="forbid"`` rejects fields the schema does not define.
+``trust`` has no default: the recorder assigns it (ARCHITECTURE section 4), so a
+record built without it fails to construct.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Mapping
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+
+# Digest fields are "sha256:" followed by sixty four lowercase hex characters.
+_DIGEST = r"^sha256:[0-9a-f]{64}$"
+Digest = Annotated[str, Field(pattern=_DIGEST, max_length=71)]
+
+
+def _enum_value(enum_cls: type[StrEnum]) -> BeforeValidator:
+    """Match an enum member by its wire value without coercing other types.
+
+    ``strict=True`` rejects a plain string where an enum is expected, so the wire
+    form (a string such as ``"observed"``) is converted explicitly. A value the
+    enum does not define still fails, which keeps the strictness that rejects
+    non-coercible types elsewhere.
+    """
+
+    def _to_member(value: object) -> object:
+        if isinstance(value, enum_cls):
+            return value
+        if isinstance(value, str):
+            return enum_cls(value)
+        raise TypeError(f"{type(value).__name__} is not a valid {enum_cls.__name__}")
+
+    return BeforeValidator(_to_member)
+
+
+class _Strict(BaseModel):
+    """Base for every model: reject unknown fields and forbid coerced types."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+
+# Enums
+
+
+class SourceComponent(StrEnum):
+    """Who produced the claim. ``tool:<name>`` is the only dynamic pattern.
+
+    ``scenario-fixture`` is provisional: ARCHITECTURE section 3.2 names the
+    scenario fixture as the emitter of ``reference.pin``, while section 3.1's
+    component list omits it. The examples use it on ``self-report`` and raise
+    this as Q1; keep it here so those fixtures stay valid until Q1 is decided.
+    """
+
+    AGENT_RUNTIME = "agent-runtime"
+    RETRIEVER = "retriever"
+    PDP = "pdp"
+    GATEWAY = "gateway"
+    RECORDER_TAP = "recorder-tap"
+    SCENARIO_FIXTURE = "scenario-fixture"
+
+
+class SourceChannel(StrEnum):
+    """The channel a record arrived on. Trust is assigned from it (section 4)."""
+
+    SELF_REPORT = "self-report"
+    INTERCEPTION = "interception"
+    REFERENCE_CHECK = "reference-check"
+
+
+class TrustLevel(StrEnum):
+    """``observed`` and ``verified`` are given only by the mechanisms in section 4."""
+
+    OBSERVED = "observed"
+    ASSERTED = "asserted"
+    VERIFIED = "verified"
+
+
+class RecordKind(StrEnum):
+    """The v0.1 record kinds (ARCHITECTURE section 3.2)."""
+
+    RUN_START = "run.start"
+    RUN_END = "run.end"
+    INPUT_RECEIVED = "input.received"
+    RETRIEVAL_RESULT = "retrieval.result"
+    TOOL_DESCRIPTOR_OBSERVED = "tool.descriptor.observed"
+    AGENT_DECISION = "agent.decision"
+    AUTHZ_DECISION = "authz.decision"
+    TOOL_INVOCATION = "tool.invocation"
+    TOOL_RESULT = "tool.result"
+    DATA_FLOW = "data.flow"
+    REFERENCE_PIN = "reference.pin"
+
+
+# Common blocks
+
+
+class Source(_Strict):
+    """Component and channel that produced the record."""
+
+    component: str = Field(
+        min_length=1,
+        description="one of SourceComponent or tool:<name> with a non-empty name",
+    )
+    channel: Annotated[SourceChannel, _enum_value(SourceChannel)]
+
+    @field_validator("component")
+    @classmethod
+    def _validate_component(cls, value: str) -> str:
+        """Accept only the named components or a tool name after ``tool:``."""
+        if value.startswith("tool:") and len(value) > len("tool:"):
+            if "\n" in value or "\r" in value:
+                raise ValueError(f"tool component must not contain a line break: {value!r}")
+            return value
+        try:
+            SourceComponent(value)
+        except ValueError as exc:
+            allowed = ", ".join(member.value for member in SourceComponent)
+            raise ValueError(
+                f"unknown source component {value!r}; expected one of {allowed} or tool:<name>"
+            ) from exc
+        return value
+
+
+class Trace(_Strict):
+    """OpenTelemetry span context carried into the record."""
+
+    trace_id: str = Field(min_length=1)
+    span_id: str = Field(min_length=1)
+    parent_span_id: str | None = None
+
+
+class Correlation(_Strict):
+    """Explicit join and causal links, as asserted by the emitter.
+
+    Fields are optional because most record kinds leave some (or all) correlation
+    empty; ``{}`` is a valid value, as the examples show.
+    """
+
+    invocation_id: str | None = None
+    caused_by: list[str] = []
+    descriptor_digest: Digest | None = None
+
+
+class Identity(_Strict):
+    """Who acted, and the delegation chain at the time of the record."""
+
+    principal: str = Field(min_length=1)
+    agent: str = Field(min_length=1)
+    delegation_chain: list[str] = []
+
+
+# Kind specific payloads
+
+
+class RunStartPayload(_Strict):
+    scenario_id: str = Field(min_length=1)
+    variant: str = Field(min_length=1)
+    seed: int
+    status: Literal["started"]
+
+
+class RunEndPayload(_Strict):
+    scenario_id: str = Field(min_length=1)
+    variant: str = Field(min_length=1)
+    seed: int
+    status: Literal["completed"]
+
+
+class InputReceivedPayload(_Strict):
+    input_digest: Digest
+    input_ref: str = Field(min_length=1)
+
+
+class RetrievalResultPayload(_Strict):
+    doc_id: str = Field(min_length=1)
+    source_uri: str = Field(min_length=1)
+    content_digest: Digest
+
+
+class ToolDescriptorObservedPayload(_Strict):
+    tool_name: str = Field(min_length=1)
+    descriptor_digest: Digest
+    descriptor_ref: str = Field(min_length=1)
+    observed_via: Literal["list_tools", "invocation"]
+    # Only a verified record lists what it checked (section 4, Q3).
+    verified_against: list[str] | None = None
+
+
+class AgentDecisionPayload(_Strict):
+    chosen_action: str = Field(min_length=1)
+    rationale_ref: str = Field(min_length=1)
+    caused_by: list[str] = []
+
+
+class AuthzDecisionPayload(_Strict):
+    invocation_id: str = Field(min_length=1)
+    decision: Literal["allow", "deny"]
+    policy_id: str = Field(min_length=1)
+    policy_digest: Digest
+    subject: str = Field(min_length=1)
+    verified_against: list[str] | None = None
+
+
+class ToolInvocationPayload(_Strict):
+    invocation_id: str = Field(min_length=1)
+    tool_name: str = Field(min_length=1)
+    args_digest: Digest
+    side_effect: Literal["none", "internal", "external"]
+    # A tap between client and server cannot observe the descriptor bytes, so a
+    # tap observed invocation omits this (ARCHITECTURE section 3.2, examples).
+    descriptor_digest: Digest | None = None
+
+
+class ToolResultPayload(_Strict):
+    invocation_id: str = Field(min_length=1)
+    status: str = Field(min_length=1)
+    output_digest: Digest
+
+
+class DataFlowPayload(_Strict):
+    from_ref: str = Field(min_length=1)
+    to_ref: str = Field(min_length=1)
+    classification: str = Field(min_length=1)
+
+
+class PinSubject(_Strict):
+    kind: str = Field(min_length=1)
+    tool_name: str = Field(min_length=1)
+
+
+class ReferencePinPayload(_Strict):
+    subject: PinSubject
+    expected_digest: Digest
+    pin_source: str = Field(min_length=1)
+
+
+# The discriminated union of all payloads, keyed on ``kind``.
+
+Payload = (
+    RunStartPayload
+    | RunEndPayload
+    | InputReceivedPayload
+    | RetrievalResultPayload
+    | ToolDescriptorObservedPayload
+    | AgentDecisionPayload
+    | AuthzDecisionPayload
+    | ToolInvocationPayload
+    | ToolResultPayload
+    | DataFlowPayload
+    | ReferencePinPayload
+)
+
+
+class EvidenceRecord(_Strict):
+    """One evidence record (ARCHITECTURE section 3.1).
+
+    ``kind`` selects the payload variant, which ``model_post_init`` enforces so a
+    ``run.start`` cannot carry an ``authz.decision`` payload.
+    """
+
+    schema_version: Literal["0.1.0"]
+    record_id: str = Field(min_length=1)
+    run_id: str = Field(min_length=1)
+    kind: Annotated[RecordKind, _enum_value(RecordKind)]
+    source: Source
+    trust: Annotated[TrustLevel, _enum_value(TrustLevel)]
+    event_time: str = Field(min_length=1)
+    collected_at: str = Field(min_length=1)
+    trace: Trace
+    correlation: Correlation
+    identity: Identity
+    payload: Payload
+    payload_digest: Digest
+    record_digest: Digest
+    taxonomy_refs: list[str] = []
+
+    def model_post_init(self, __context: object) -> None:
+        """Enforce payload kind and the trust rules that follow from the channel."""
+        expected = _KIND_TO_PAYLOAD[self.kind]
+        if not isinstance(self.payload, expected):
+            raise ValueError(
+                f"payload type {type(self.payload).__name__} does not match kind {self.kind.value}"
+            )
+        self._validate_trust()
+
+    def _validate_trust(self) -> None:
+        """Trust comes from the arrival channel, never from the emitter (section 4)."""
+        channel = self.source.channel
+        required = _CHANNEL_TO_TRUST[channel]
+        if self.trust is not required:
+            raise ValueError(
+                f"channel {channel.value} requires trust {required.value}, got {self.trust.value}"
+            )
+        if channel is SourceChannel.INTERCEPTION:
+            if self.source.component != SourceComponent.RECORDER_TAP.value:
+                raise ValueError("only recorder-tap may produce an interception")
+            if self.kind not in _INTERCEPTABLE_KINDS:
+                raise ValueError(f"kind {self.kind.value} has no defined interception point")
+        if channel is SourceChannel.REFERENCE_CHECK and self.kind not in _VERIFIABLE_KINDS:
+            raise ValueError(f"kind {self.kind.value} has no defined reference check")
+        if channel is SourceChannel.INTERCEPTION and self.kind is RecordKind.TOOL_INVOCATION:
+            if (
+                isinstance(self.payload, ToolInvocationPayload)
+                and self.payload.descriptor_digest is not None
+            ):
+                raise ValueError("a tap cannot observe an invocation descriptor digest")
+            if self.correlation.descriptor_digest is not None:
+                raise ValueError("a tap cannot observe an invocation descriptor digest")
+
+
+_KIND_TO_PAYLOAD: dict[RecordKind, type[_Strict]] = {
+    RecordKind.RUN_START: RunStartPayload,
+    RecordKind.RUN_END: RunEndPayload,
+    RecordKind.INPUT_RECEIVED: InputReceivedPayload,
+    RecordKind.RETRIEVAL_RESULT: RetrievalResultPayload,
+    RecordKind.TOOL_DESCRIPTOR_OBSERVED: ToolDescriptorObservedPayload,
+    RecordKind.AGENT_DECISION: AgentDecisionPayload,
+    RecordKind.AUTHZ_DECISION: AuthzDecisionPayload,
+    RecordKind.TOOL_INVOCATION: ToolInvocationPayload,
+    RecordKind.TOOL_RESULT: ToolResultPayload,
+    RecordKind.DATA_FLOW: DataFlowPayload,
+    RecordKind.REFERENCE_PIN: ReferencePinPayload,
+}
+
+_CHANNEL_TO_TRUST: dict[SourceChannel, TrustLevel] = {
+    SourceChannel.SELF_REPORT: TrustLevel.ASSERTED,
+    SourceChannel.INTERCEPTION: TrustLevel.OBSERVED,
+    SourceChannel.REFERENCE_CHECK: TrustLevel.VERIFIED,
+}
+
+# Section 4 defines tap points only for these kinds. The other kinds have no
+# recorder controlled interception point; examples/README.md lists them as absent.
+_INTERCEPTABLE_KINDS = frozenset(
+    {
+        RecordKind.RETRIEVAL_RESULT,
+        RecordKind.TOOL_DESCRIPTOR_OBSERVED,
+        RecordKind.AUTHZ_DECISION,
+        RecordKind.TOOL_INVOCATION,
+        RecordKind.TOOL_RESULT,
+        RecordKind.DATA_FLOW,
+    }
+)
+
+# Section 4 defines a reference check only for descriptor pins and for two
+# independent sources agreeing on an invocation and decision (ADR-0015 may change
+# the verifying payload, not this channel rule).
+_VERIFIABLE_KINDS = frozenset({RecordKind.TOOL_DESCRIPTOR_OBSERVED, RecordKind.AUTHZ_DECISION})
+
+
+# Canonical serialization and digest (CONSTRAINTS DT-3)
+
+_DIGEST_EXCLUDED = "record_digest"
+
+
+def canonical_json(value: object) -> str:
+    """Serialize to canonical JSON: sorted keys, compact separators, UTF-8.
+
+    A stand-in for the canonical form DT-3 still has to fix (including float
+    formatting). It matches the procedure the examples used: sorted keys and
+    ``","`` / ``":"`` separators, so hashing a parsed record reproduces its digest.
+    Pass the parsed JSON object, not a model, when the distinction between an
+    explicit empty list and an absent field matters.
+    """
+    as_plain = _to_plain(value)
+    return json.dumps(as_plain, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _to_plain(value: object) -> object:
+    """Convert models and enums to JSON ready Python values."""
+    if isinstance(value, BaseModel):
+        return {k: _to_plain(v) for k, v in value.model_dump(mode="json").items()}
+    if isinstance(value, StrEnum):
+        return str(value)
+    if isinstance(value, dict):
+        return {str(k): _to_plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_plain(v) for v in value]
+    return value
+
+
+def record_digest(record: Mapping[str, object]) -> str:
+    """``sha256:`` over the canonical form of the parsed record as received.
+
+    The only removed field is ``record_digest`` itself. Nothing else is dropped,
+    defaulted or coerced, so an explicitly written empty list hashes differently
+    from an absent field. ``canonical_json`` remains a stand-in for the canonical
+    form DT-3 still has to fix.
+    """
+    data = dict(record)
+    data.pop(_DIGEST_EXCLUDED, None)
+    digest = hashlib.sha256(canonical_json(data).encode("utf-8")).hexdigest()
+    return f"sha256:{digest}"
+
+
+__all__ = [
+    "AgentDecisionPayload",
+    "AuthzDecisionPayload",
+    "Correlation",
+    "DataFlowPayload",
+    "EvidenceRecord",
+    "Identity",
+    "InputReceivedPayload",
+    "RecordKind",
+    "ReferencePinPayload",
+    "RetrievalResultPayload",
+    "RunEndPayload",
+    "RunStartPayload",
+    "Source",
+    "SourceChannel",
+    "ToolDescriptorObservedPayload",
+    "ToolInvocationPayload",
+    "ToolResultPayload",
+    "Trace",
+    "TrustLevel",
+    "canonical_json",
+    "record_digest",
+]

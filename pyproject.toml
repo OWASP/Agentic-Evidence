@@ -7,10 +7,16 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    # EN-6: pydantic is the first runtime dependency. ADR-0003 makes the pydantic
+    # models the mirror of the canonical JSON Schema, and issue EN-2 asks for them,
+    # so the package cannot validate a record without it. Pinned by uv.lock.
+    "pydantic>=2.7",
+]
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.23",
     "mypy>=1.13",
     "pytest>=8.3",
     "ruff>=0.8",
