@@ -1,6 +1,6 @@
 # Integrate Agentic Process Evidence
 
-Agentic Process Evidence (APE) is a protocol and implementation for governing agentic processes, such as coding or client interactions. The core protocol is logging the agent's sessions, and signing a provenance evidence before they affect real world applications. For example, logging coding sessions and signing them with respect to the commit they have generated.
+Agentic Process Evidence (APE) is a protocol and implementation for governing agentic processes, such as coding or client interactions. The core protocol is logging the agent's sessions, and signing provenance evidence before they affect real world applications. For example, logging coding sessions and signing them with respect to the commit they have generated.
 
 This approach creates an easy provenance and audit trail, it protects the sessions (signed) and allows for Policy as Code for the agent process management, allowing the user to intervene when some evidence breaks a policy at a gate.
 
@@ -33,7 +33,7 @@ A process evidence references many logs (`predicate.sessionsLogs`). A session be
 | Record      | `event_time`     | Taken from the statement                                                                                                                                |
 | ----------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `run.start` | `startTimestamp` | `traceId` as a process id. Not `trace.trace_id`. No `scenario_id`.                                                                                      |
-| `run.end`   | `endTimestamp`   | `result`: `COMPLETED`, `FAILED`, `CANCELLED`, `APPROVED`, `REJECTED`, `ALIGNED`, `MISALIGNED`. This is an open list, A verdict is not `authz.decision`. |
+| `run.end`   | `endTimestamp`   | `result`: `COMPLETED`, `FAILED`, `CANCELLED`, `APPROVED`, `REJECTED`, `ALIGNED`, `MISALIGNED`. This is an open list. A verdict is not `authz.decision`. |
 
 
 
@@ -79,7 +79,7 @@ Walk `timeline[]` in source order. The overlay is `eventId`, `event`, `ts`. Ever
 
 ### Attempted, not dispatched
 
-A `preToolUse` with no later record shows that the call was attempted, not that it was dispatched. A later `ts` or a payload difference does not settle it (rule 3). Where the harness records the hook outcome, carry it with the record. Otherwise, whether the call was dispatched is a gap, not an inference. The gap rule is proposed in [#47](https://github.com/OWASP/Agentic-Evidence/issues/47). Until it is accepted, this document makes no dispatch claim from a `preToolUse` alone.
+A `preToolUse` with no later record shows that the call was attempted, not that it was dispatched. A later `ts` or a payload difference does not settle it (rule 3). Where the harness records the hook outcome, carry it with the record. Otherwise, whether the call was dispatched is a gap, not an inference. The gap rule is part of ADR-0017 ([#48](https://github.com/OWASP/Agentic-Evidence/pull/48)), which also states that a pre-call hook record establishes only an attempt. Until it is accepted, this document makes no dispatch claim from a `preToolUse` alone.
 
 ### Agent outcome statements
 
