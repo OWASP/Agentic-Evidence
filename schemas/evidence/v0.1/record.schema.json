@@ -13,6 +13,10 @@
       "type": "string",
       "minLength": 1
     },
+    "utcTimestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?Z$"
+    },
     "stringList": {
       "type": "array",
       "items": {
@@ -468,10 +472,10 @@
       ]
     },
     "event_time": {
-      "$ref": "#/$defs/nonEmptyString"
+      "$ref": "#/$defs/utcTimestamp"
     },
     "collected_at": {
-      "$ref": "#/$defs/nonEmptyString"
+      "$ref": "#/$defs/utcTimestamp"
     },
     "trace": {
       "$ref": "#/$defs/trace"

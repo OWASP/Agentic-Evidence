@@ -84,6 +84,44 @@ def test_invalid_fixture_rejected_by_schema_and_model(
 
 
 @pytest.mark.parametrize(
+    "field,value,accepted",
+    [
+        ("event_time", "2026-01-01T00:00:01Z", True),
+        ("event_time", "2026-01-01T00:00:01.123Z", True),
+        ("collected_at", "2026-01-01T00:00:01Z", True),
+        ("event_time", "yesterday", False),
+        ("event_time", "2026-01-01T00:00:01+00:00", False),
+        ("collected_at", "2026-01-01 00:00:01Z", False),
+        ("event_time", "2026-01-01T24:00:01Z", False),
+        ("collected_at", "2026-13-01T00:00:01Z", False),
+    ],
+    ids=[
+        "event_time_no_fraction",
+        "event_time_fraction",
+        "collected_at_no_fraction",
+        "event_time_word",
+        "event_time_offset",
+        "collected_at_space_separator",
+        "event_time_hour_24",
+        "collected_at_month_13",
+    ],
+)
+def test_timestamp_format_agrees_between_schema_and_model(
+    field: str, value: str, accepted: bool, validator: jsonschema.Draft202012Validator
+) -> None:
+    """Both artifacts enforce RFC 3339 UTC with a Z suffix, as in the examples."""
+    raw = _load(EXAMPLES_DIR / "run.start--agent-runtime--asserted.json")
+    mutated = copy.deepcopy(raw)
+    mutated[field] = value
+    assert (not _errors(validator, mutated)) is accepted
+    if accepted:
+        EvidenceRecord(**mutated)
+    else:
+        with pytest.raises((ValueError, TypeError)):
+            EvidenceRecord(**mutated)
+
+
+@pytest.mark.parametrize(
     "seed,accepted",
     [(1, True), (1.0, True), (1.5, False), ("1", False), (True, False)],
     ids=["int", "integral_float", "fractional_float", "string", "bool"],

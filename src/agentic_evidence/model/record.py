@@ -25,7 +25,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
+from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -34,6 +36,27 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 # Digest fields are "sha256:" followed by sixty four lowercase hex characters.
 _DIGEST = r"^sha256:[0-9a-f]{64}$"
 Digest = Annotated[str, Field(pattern=_DIGEST, max_length=71)]
+
+# RFC 3339 in UTC with a Z suffix, matching every example. The same range
+# pattern is in record.schema.json; a JSON Schema pattern cannot check
+# calendar validity (for example 30 February), so the model also parses the
+# value as a real datetime. ``format: date-time`` alone is not enforced by
+# default in either place, so the pattern is the enforcement.
+_RFC3339_UTC = re.compile(
+    r"\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])"
+    r"T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?Z"
+)
+
+
+def _validate_rfc3339_utc(value: str) -> str:
+    """Return ``value`` if it is a real RFC 3339 UTC datetime with a Z suffix."""
+    if _RFC3339_UTC.fullmatch(value) is None:
+        raise ValueError(f"must be RFC 3339 UTC with a Z suffix: {value!r}")
+    try:
+        datetime.fromisoformat(value.removesuffix("Z") + "+00:00")
+    except ValueError as exc:
+        raise ValueError(f"must be a real calendar datetime: {value!r}") from exc
+    return value
 
 
 def _enum_value(enum_cls: type[StrEnum]) -> BeforeValidator:
@@ -329,6 +352,12 @@ class EvidenceRecord(_Strict):
     payload_digest: Digest
     record_digest: Digest
     taxonomy_refs: list[str] = []
+
+    @field_validator("event_time", "collected_at")
+    @classmethod
+    def _validate_timestamps(cls, value: str) -> str:
+        """Both timestamps use the one RFC 3339 UTC form the examples use."""
+        return _validate_rfc3339_utc(value)
 
     def model_post_init(self, __context: object) -> None:
         """Enforce payload kind and the trust rules that follow from the channel."""
