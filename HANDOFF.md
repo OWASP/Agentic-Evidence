@@ -124,6 +124,7 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-05 | syedDS | HANDOFF Q6 and glossary "Influence" entry point to `docs/research/influence-evidence-ladder.md` (#39, #23); Q6 stays open for a maintainer decision; no milestone state change | Decide Q6 alongside ADR-0015 (#42); `caused_by` shape in the M1 schema (#43) |
 | 2026-11-29 | jacob-git | Research write-up `docs/research/influence-evidence-ladder.md` (#23, HANDOFF Q6) and index line in `docs/research/README.md`; no milestone state change | Maintainer updates HANDOFF Q6 and `docs/glossary.md`; M1 schema PR for `caused_by`; S2 spec issue |
 | 2026-11-28 | rahulsjha | Research write-up `docs/research/acs-mapping.md` (#15): ACS v0.1.0 outputs mapped to v0.1 record kinds, trust per record, gaps, questions for the ACS maintainers; index line in `docs/research/README.md`; no milestone state change | Schema-change issue for `modify`/`ask`/decision-failure representation; ADR naming ACS as a source when OD-5 is taken up |
 | 2026-11-28 | AngeYobo | Example records for every §3.2 kind in `schemas/evidence/v0.1/examples/` (#27): 19 files from one synthetic run, coverage table kind × channel × trust, five open questions on §3; no schema yet, so M1 is not complete | M1 schemas validate the examples; answers to the open questions in #27 |
