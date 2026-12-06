@@ -2,11 +2,13 @@
 """Pydantic v2 models mirroring the evidence schema (ADR-0003).
 
 The JSON Schema is the canonical contract (ADR-0003); these models are written to
-match it. Until ``schemas/evidence/v0.1/*.schema.json`` lands at M1, the models are
-validated two ways:
+match it. ``schemas/evidence/v0.1/record.schema.json`` is present, and parity with
+it is checked two ways:
 
-* by ``tests/schema/test_models_parity.py``, which loads every hand written example
-  record and kebab-case checks it against these models, and rejects tampered copies;
+* by ``tests/schema/test_record_schema_parity.py``, which requires every hand
+  written example to be accepted by both the schema and the models, and every
+  invalid fixture to be rejected by both, plus ``tests/schema/test_models_parity.py``,
+  which checks payload kinds and rejects tampered copies;
 * by ``canonical_json``, ``record_digest`` and ``payload_digest``, which reproduce
   the digests the examples already carry. ``canonical_json`` is a stand-in for the
   canonical form still open as DT-3; the digest helpers hash the parsed object as
