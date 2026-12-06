@@ -52,6 +52,26 @@ def _enum_value(enum_cls: type[StrEnum]) -> BeforeValidator:
     return BeforeValidator(_to_member)
 
 
+def _to_seed_int(value: object) -> object:
+    """Normalize an integral JSON number to ``int`` for a seed field.
+
+    JSON Schema ``integer`` accepts a number with a zero fractional part such
+    as ``1.0`` and no ``multipleOf`` guard rejects it, so the schema and the
+    models agree by accepting that form here and normalizing it. A fractional
+    float, a string and a boolean are rejected, matching the schema.
+    """
+    if isinstance(value, bool):
+        raise TypeError("bool is not a valid seed")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    raise TypeError(f"{type(value).__name__} is not a valid seed")
+
+
+SeedInt = Annotated[int, BeforeValidator(_to_seed_int)]
+
+
 class _Strict(BaseModel):
     """Base for every model: reject unknown fields and forbid coerced types."""
 
@@ -155,9 +175,23 @@ class Correlation(_Strict):
     empty; ``{}`` is a valid value, as the examples show.
     """
 
-    invocation_id: str | None = None
+    invocation_id: Annotated[str, Field(min_length=1)] | None = None
     caused_by: list[str] = []
     descriptor_digest: Digest | None = None
+
+    @field_validator("invocation_id", mode="before")
+    @classmethod
+    def _reject_explicit_null_invocation_id(cls, value: object) -> object:
+        """Absent is allowed, explicit ``null`` is not (schema parity).
+
+        The default above supplies the absent case without running this
+        validator, so only a value written on the wire reaches it.
+        """
+        if value is None:
+            raise ValueError(
+                "correlation.invocation_id must be absent or a non-empty string, not null"
+            )
+        return value
 
 
 class Identity(_Strict):
@@ -174,14 +208,14 @@ class Identity(_Strict):
 class RunStartPayload(_Strict):
     scenario_id: str = Field(min_length=1)
     variant: str = Field(min_length=1)
-    seed: int
+    seed: SeedInt
     status: Literal["started"]
 
 
 class RunEndPayload(_Strict):
     scenario_id: str = Field(min_length=1)
     variant: str = Field(min_length=1)
-    seed: int
+    seed: SeedInt
     status: Literal["completed"]
 
 

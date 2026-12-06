@@ -154,7 +154,8 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "seed": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Integer seed. A JSON number with a zero fractional part (for example 1.0) is accepted by this schema and normalized to an integer by the pydantic models; fractional numbers, strings and booleans are rejected."
         },
         "status": {
           "const": "started"
@@ -178,7 +179,8 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "seed": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Integer seed. A JSON number with a zero fractional part (for example 1.0) is accepted by this schema and normalized to an integer by the pydantic models; fractional numbers, strings and booleans are rejected."
         },
         "status": {
           "const": "completed"

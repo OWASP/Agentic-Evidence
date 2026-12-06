@@ -10,6 +10,7 @@ combination from ``examples/README.md`` to fail both.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from pathlib import Path
@@ -18,7 +19,7 @@ from typing import Any
 import jsonschema
 import pytest
 
-from agentic_evidence.model.record import EvidenceRecord
+from agentic_evidence.model.record import EvidenceRecord, RunStartPayload
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "schemas" / "evidence" / "v0.1" / "record.schema.json"
@@ -80,3 +81,34 @@ def test_invalid_fixture_rejected_by_schema_and_model(
     with pytest.raises((ValueError, TypeError)):
         EvidenceRecord(**raw)
     assert _errors(validator, raw), "schema accepted a deliberately absent combination"
+
+
+@pytest.mark.parametrize(
+    "seed,accepted",
+    [(1, True), (1.0, True), (1.5, False), ("1", False), (True, False)],
+    ids=["int", "integral_float", "fractional_float", "string", "bool"],
+)
+def test_seed_behaviour_agrees_between_schema_and_model(
+    seed: object, accepted: bool, validator: jsonschema.Draft202012Validator
+) -> None:
+    """One seed behaviour in both artifacts: integral numbers normalize to int.
+
+    JSON Schema ``integer`` accepts a number with a zero fractional part such
+    as ``1.0`` and ``multipleOf: 1`` does not change that, while a fractional
+    number, a string and a boolean are rejected. The model mirrors that
+    acceptance and normalizes ``1.0`` to the integer ``1``, so the ``1.0``
+    case is a valid parity case rather than an invalid fixture.
+    """
+    raw = _load(EXAMPLES_DIR / "run.start--agent-runtime--asserted.json")
+    mutated = copy.deepcopy(raw)
+    mutated["payload"]["seed"] = seed
+    schema_accepted = not _errors(validator, mutated)
+    assert schema_accepted is accepted
+    if accepted:
+        record = EvidenceRecord(**mutated)
+        assert isinstance(record.payload, RunStartPayload)
+        assert record.payload.seed == 1
+        assert type(record.payload.seed) is int
+    else:
+        with pytest.raises((ValueError, TypeError)):
+            EvidenceRecord(**mutated)
