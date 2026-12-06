@@ -174,9 +174,7 @@ class Source(_Strict):
     @classmethod
     def _validate_component(cls, value: str) -> str:
         """Accept only the named components or a tool name after ``tool:``."""
-        if value.startswith("tool:") and len(value) > len("tool:"):
-            if "\n" in value or "\r" in value:
-                raise ValueError(f"tool component must not contain a line break: {value!r}")
+        if re.fullmatch(r"tool:[A-Za-z0-9._-]+", value):
             return value
         try:
             SourceComponent(value)
@@ -369,6 +367,12 @@ class EvidenceRecord(_Strict):
                 f"payload type {type(self.payload).__name__} does not match kind {self.kind.value}"
             )
         self._validate_trust()
+        if (
+            isinstance(self.payload, (ToolDescriptorObservedPayload, AuthzDecisionPayload))
+            and self.payload.verified_against is not None
+            and self.trust is not TrustLevel.VERIFIED
+        ):
+            raise ValueError("only a verified record lists verified_against")
 
     def _validate_trust(self) -> None:
         """Trust comes from the arrival channel, never from the emitter (section 4)."""
