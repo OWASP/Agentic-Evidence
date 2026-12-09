@@ -55,7 +55,7 @@ Out of scope: **detectability** (prior results are motivation, not evidence for 
    This pairing by order checks the study's logs. It is not a link under AR §5, which builds edges only from explicit fields.
    For §3.5, §3.6 and §4, every command shown in the transcripts and session files was parsed.
    Each count was computed twice, by a second script or by a hand read. Counts from transcripts are lower bounds.
-   The check scripts are in the [scripts deposit](https://doi.org/ZENODO_DOI), version 1.0, as `check_scripts.zip` (SHA-256 `SCRIPTS_SHA256`).
+   The check scripts are in the [scripts deposit](https://doi.org/10.5281/zenodo.24991986), version 1.0, as `check_scripts.zip` (SHA-256 `cc966a0a91bb6e83bd9b9a2ca82315cb8738a0441be3d5f75f928ac5921beb3b`).
 
 No transcript text is copied here, and no code was added to this repository.
 
