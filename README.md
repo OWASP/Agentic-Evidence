@@ -38,6 +38,7 @@ All architecture decisions in [DECISIONS.md](DECISIONS.md) are currently **Propo
 
 - MCP tool approval binding and invocation digest provenance.
 - Authorization-to-outcome scenarios checked through an external verifier.
+- Attempt, arrival and action at a boundary, one worked example from an agent study.
 
 Research write-ups inform schema and scenario decisions. They are not decisions or implemented capabilities.
 
