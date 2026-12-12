@@ -162,7 +162,7 @@ CI runs the same checks on Ubuntu and macOS, plus a secret scan, on every pull r
 
 ## Code Conventions
 
-- Python 3.12, `src/` layout, type hints everywhere, `mypy --strict` on `src/`.
+- Python 3.12, `src/` layout, type hints everywhere, `mypy --strict` on `src/` and `tests/`.
 - `ruff` for lint and formatting.
 - New files carry `SPDX-License-Identifier: Apache-2.0` where the format allows comments.
 - No new runtime dependency without a justification in the PR.
