@@ -11,3 +11,4 @@ Each one states the question, method, sources, findings, and limitations, and li
 - [Authorization-to-outcome scenarios through an external verifier](authorization-to-outcome-with-an-external-verifier.md) (#2, #21)
 - [Influence evidence classes for `caused_by`, `data.flow`, and S2](influence-evidence-ladder.md) (#23)
 - [Mapping OWASP Agent Control Standard (ACS) decisions to Agentic Evidence records](acs-mapping.md) (#15)
+- [G-TIME-002 cases from an external verifier: bound provenance, reach, and status freshness](g-time-002-cases-from-an-external-verifier.md) (#53, #21)
