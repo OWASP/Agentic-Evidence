@@ -42,7 +42,12 @@ REFERENCE_DEF_RE = re.compile(
 URI_SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 CODE_FENCE_RE = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
-HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)\s*#*\s*$")
+QUOTE_PREFIX_RE = re.compile(r"^(?: {0,3}>[ \t]?)+")
+FENCE_LINE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+CODE_OR_EMPHASIS_RE = re.compile(
+    CODE_SPAN_RE.pattern + r"|(?<![\w\\])_(?P<emphasis>[^_\s](?:[^_]*?[^_\s])?)_(?!\w)"
+)
 
 
 @cache
@@ -72,20 +77,47 @@ def _strip_code(text: str) -> str:
 def _github_anchor(heading: str) -> str:
     """Approximate GitHub's heading-anchor algorithm."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)  # links -> their text
+    # Code spans are matched first so their literal underscores survive.
+    text = CODE_OR_EMPHASIS_RE.sub(lambda match: match["emphasis"] or match[0], text)
     text = text.replace("`", "").strip().lower()
     text = re.sub(r"[^\w\- ]", "", text)
     return text.replace(" ", "-")
 
 
 def _anchors(path: Path) -> set[str]:
-    text = CODE_FENCE_RE.sub("", path.read_text(encoding="utf-8"))
     seen: dict[str, int] = {}
     anchors: set[str] = set()
-    for heading in HEADING_RE.findall(text):
-        slug = _github_anchor(heading)
-        count = seen.get(slug, 0)
-        anchors.add(slug if count == 0 else f"{slug}-{count}")
-        seen[slug] = count + 1
+    fence = ""
+    fence_depth = 0
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        quote = QUOTE_PREFIX_RE.match(line)
+        depth = quote[0].count(">") if quote else 0
+        content = line[quote.end() :] if quote else line
+        marker = FENCE_LINE_RE.match(content)
+
+        # A fence opened inside a quote ends when its containing quote ends.
+        if depth < fence_depth:
+            fence = ""
+        if fence:
+            if (
+                depth == fence_depth
+                and marker
+                and marker[1].startswith(fence)
+                and not marker[2].strip()
+            ):
+                fence = ""
+            continue
+        if marker:
+            fence, fence_depth = marker[1], depth
+            continue
+
+        heading = HEADING_RE.match(content)
+        if heading:
+            slug = _github_anchor(heading[1])
+            count = seen.get(slug, 0)
+            anchors.add(slug if count == 0 else f"{slug}-{count}")
+            seen[slug] = count + 1
     return anchors
 
 
@@ -183,6 +215,24 @@ def _write_markdown(tmp_path: Path, text: str) -> Path:
     md_file = tmp_path / "doc.md"
     md_file.write_text(text, encoding="utf-8")
     return md_file
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        ("## Text with _emphasis_", {"text-with-emphasis"}),
+        ("## Text with `_literal_` and snake_case", {"text-with-_literal_-and-snake_case"}),
+        ("> # ⭐ Key Contributors", {"-key-contributors"}),
+        ("> ## Duplicate\n\n## Duplicate", {"duplicate", "duplicate-1"}),
+        ("> ```markdown\n> ## Example\n> ```\n\n> ## Actual", {"actual"}),
+        (">```markdown\n> ## Example\n\n## Actual", {"actual"}),
+        ("```markdown\n> ## Example\n```\n\n> ## Actual", {"actual"}),
+    ],
+)
+def test_anchors_match_github_heading_cases(
+    tmp_path: Path, markdown: str, expected: set[str]
+) -> None:
+    assert _anchors(_write_markdown(tmp_path, markdown)) == expected
 
 
 # Regression tests for issue #12: these link forms used to be skipped, so a broken target
