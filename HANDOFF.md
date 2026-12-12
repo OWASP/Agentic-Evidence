@@ -2,7 +2,7 @@
 
 The live state of the project. Whoever picks this up next — human or agent — starts here. **Update this file in every PR that changes project state.**
 
-_Last updated: 2026-11-08_
+_Last updated: 2026-12-07_
 
 ---
 
@@ -16,7 +16,7 @@ _Last updated: 2026-11-08_
   - Issue forms (bug, scenario proposal, gap-rule proposal, schema change, research) and a PR template under `.github/`.
   - Empty Python 3.12 package `src/agentic_evidence/` (version only), `pyproject.toml`, `uv.lock`, `Makefile` (`setup`, `lint`, `test`, `check`), `.gitattributes` (LF everywhere, for DT-3), `.gitignore`.
   - Directory layout from the target in CLAUDE.md: empty `src/agentic_evidence/` subpackages, `schemas/evidence/v0.1/`, `scenarios/`, `ui/`, `deploy/`, `docs/research/`, `tests/scenario/`, `tests/golden/`. Each placeholder names the milestone that fills it; none contains functionality.
-  - Tests: package smoke test and `tests/unit/test_doc_links.py`, which fails if any relative Markdown link or heading anchor in the repo is broken.
+  - Tests: package smoke test and `tests/unit/test_doc_links.py`, which fails if a relative Markdown link or heading anchor in the repo is broken. It checks inline links (including titled and `<angle>` destinations) and reference definitions, and fails on link syntax it can't parse or on a reference to an undefined label. It does not check links in raw HTML or undefined shortcut references (`[label]` alone); see the module docstring.
   - CI: `.github/workflows/ci.yml` (ruff, ruff format, mypy --strict, pytest on ubuntu + macos), `secret-scan.yml` (TruffleHog), `dependabot.yml` (uv + GitHub Actions). Actions are pinned to commit SHAs.
 - All ADRs are still **Proposed**.
 
@@ -125,12 +125,14 @@ Append one entry per working session. Newest first.
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
 | 2026-12-06 | KainanYuval, carmithersh, AngeYobo | `docs/integration/agentic-process-evidence.md` (#14) and index line in `README.md`: APE statements, timelines and session logs mapped to v0.1 records, with sections on attempted vs dispatched `preToolUse` and agent outcome statements; records carry digests and references, not session content (AGENTS.md §2.8, ADR-0011); APE specs linked at `jfrog/agentic-process-evidence@134783d`, not vendored; example marked provisional; OD-1 (Q1) still open; no schema or milestone change | OD-1 decision (Q1); link ADR-0017 (#48) in place of #47 for dispatch; re-check the example against the record schema in #43 (`args_digest`, `side_effect`, `session_id`) |
+| 2026-12-06 | Mayur021 | ADR-0016 in `DECISIONS.md` (#4), status Proposed: `descriptor_digest` becomes an object carrying a profile, a pin and an observation compare only under equal profile and revision, comparison uses every comparable candidate where several exist, a mismatch with no comparable candidate is the new gap `G-DESC-004` which takes precedence over `G-DESC-002`, equal profiles and complete listings with differing values keep `contradicted`, `agentic-evidence/1` is defined over the complete descriptor as received, `not_digestible` is kept with its revision and `not_observed` dropped, plus minimal capture conditions; no schema files touched and no milestone state change | The M1 schema change, the #29 examples moved to the object shape, an S3 variant with mismatched profiles expecting `G-DESC-004`, and one with a comparable and an incomparable candidate together expecting `contradicted` |
 | 2026-12-05 | syedDS | HANDOFF Q6 and glossary "Influence" entry point to `docs/research/influence-evidence-ladder.md` (#39, #23); Q6 stays open for a maintainer decision; no milestone state change | Decide Q6 alongside ADR-0015 (#42); `caused_by` shape in the M1 schema (#43) |
 | 2026-11-30 | paolocostanzo | ADR-0015 in `DECISIONS.md` (#6), status Proposed: declared provenance for envelope fields, payload fields may not differ from the record's trust (per-kind, per-channel allowlist in M1), verifying records name the fields they checked and do not count as records of their kind, carrying elements with the fail-closed default and the comparison check, redefined claim-status semantics; no schema files touched and no milestone state change | ARCHITECTURE §3–§7 and glossary once ADR-0015 and ADR-0016 (#41) are both merged; allowlist entries and verifying-record fields in the M1 schema; expected statuses in #21 and #2 re-checked against clause 5 |
 
 | 2026-11-29 | jacob-git | Research write-up `docs/research/influence-evidence-ladder.md` (#23, HANDOFF Q6) and index line in `docs/research/README.md`; no milestone state change | Maintainer updates HANDOFF Q6 and `docs/glossary.md`; M1 schema PR for `caused_by`; S2 spec issue |
 | 2026-11-28 | rahulsjha | Research write-up `docs/research/acs-mapping.md` (#15): ACS v0.1.0 outputs mapped to v0.1 record kinds, trust per record, gaps, questions for the ACS maintainers; index line in `docs/research/README.md`; no milestone state change | Schema-change issue for `modify`/`ask`/decision-failure representation; ADR naming ACS as a source when OD-5 is taken up |
 | 2026-11-28 | AngeYobo | Example records for every §3.2 kind in `schemas/evidence/v0.1/examples/` (#27): 19 files from one synthetic run, coverage table kind × channel × trust, five open questions on §3; no schema yet, so M1 is not complete | M1 schemas validate the examples; answers to the open questions in #27 |
+| 2026-11-16 | lokeshramchand-ctrl | Doc-link test now checks titled, `<angle>`, and reference-style links, and fails on link syntax it can't parse instead of skipping it (issue #12); regression tests added | Maintainer review of the PR; separate issue for heading-anchor edge cases (`_emphasis_`, blockquoted headings) once GitHub's ids are confirmed |
 | 2026-11-14 | paolocostanzo | Research write-up `docs/research/mcp-approval-binding-and-digest-provenance.md` (#5 points 2 and 3) and index line in `docs/research/README.md`; no milestone state change | #6 ADR; S2/S3 specs issue; #4 for digest bytes |
 | 2026-11-08 | Claude Code (with SyedDS) | M0 governance docs, issue forms, PR template, CODEOWNERS, empty package, CI + secret scan + Dependabot, doc-link test; target directory layout with milestone placeholders; CLAUDE.md made local-only (git-ignored); removed redundant GETTING_STARTED.md and ROADMAP.md | PR + maintainer settings, issue #1 reply |
 | 2026-11-06 | - | Added CLAUDE.md, CONSTRAINTS.md, ARCHITECTURE.md, DECISIONS.md, HANDOFF.md; revised README.md | M0 review |
