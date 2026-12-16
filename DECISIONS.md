@@ -23,6 +23,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0015 | Record provenance and claim-status semantics | Proposed |
 | ADR-0016 | `descriptor_digest` carries a profile; comparison requires equal profiles | Proposed |
 | ADR-0017 | Dispatch and independent effect evidence | Proposed |
+| ADR-0018 | Evaluated claims are declared by the scenario, not by the oracle | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -327,6 +328,38 @@ Format: Context → Decision → Consequences → Alternatives considered.
 Deferred, out of scope: a record for the agent's own outcome statement (`done` / `failed` / `unknown`, always `asserted`), proposed in #26.
 
 Credit: the initial ADR draft is by @ravigohel142996 (posted on #2, written before the later #26 changes; this text follows the #26 body for names and fields, and keeps the draft's G-AUTHZ-003, refusal gap and `direct-read` argument). The proposal and discussion are in #2 and #26, with input from @AlienatedAliens, @jonodalen and @mbinafif-research. The motivating cases come from #14 (@KainanYuval, @carmithersh), #22 and #28.
+
+## ADR-0018 — Evaluated claims are declared by the scenario, not by the oracle
+
+**Target:** M3 (analyzer). No record kind, schema file or documented claim status changes.
+
+**Context.** ARCHITECTURE §2 has `analyze/` evaluate "claims from `expected.yaml` + built-in claims", and §1 makes `expected.yaml` the oracle that tests compare against. The file that checks the results therefore also decides which conclusions exist: a claim left out of `expected.yaml` is never evaluated, and a gap tied to that claim cannot fire, without any test failing. ADR-0017 (#48) defines gap rules that fire per evaluated claim, so it needs the list of evaluated claims to come from somewhere other than the oracle. Split out of #48 at @syedDS's request, so it can be decided for M3 on its own.
+
+**Decision.**
+
+1. **Terms.**
+   - An *evaluator* is analyzer code that derives a status for one kind of conclusion. The M3 checklist names four: authorization, influence, descriptor-identity and outcome.
+   - A *claim* is an evaluator applied to a named subject. C-S2-01 is the influence evaluator applied to the `email.send` invocation and the retrieval of `doc-7`.
+   - A *built-in claim* is one the analyzer creates on every run without being declared. Nothing on main lists them yet: the list is fixed in M3, in analyzer code, with each built-in claim covered by a test. ARCHITECTURE §7's expectations for S1 `full` follow that list.
+2. **Which claims are evaluated.** The built-in claims, plus the claims the scenario definition (`scenario.yaml`) declares. `expected.yaml` declares no claims.
+3. **Identity.** Each evaluated claim is identified by its `claim_id` plus the key of its subject. A subject key names what the claim is about, not a record that reports it, so it is the same in every variant of a scenario and for every record that describes the same thing:
+   - a tool call: `invocation:<invocation_id>`. The runtime and tap records of one call share it (`rec_ex_0014` and `rec_ex_0015` both carry `inv_ex_0001`), so a per-invocation claim has one instance per call, however many records describe that call;
+   - a retrieved document: `doc:<doc_id>`;
+   - a tool descriptor: `tool:<tool_name>`;
+   - the run as a whole: `run`, with no value.
+
+   Where the subject is several of these, the identifier lists their keys in the order the claim definition gives: C-S2-01 is identified by `C-S2-01` with `invocation:<invocation_id of email.send>` and `doc:doc-7`. The values come from the scenario definition: the scripted agent (ADR-0007) takes each `invocation_id` from the script, not from the ADR-0006 per-run counter, and `doc_id` and `tool_name` are fixture data. Leaving a record out of a variant therefore changes no subject key, while it shifts every later `record_id`. A declared claim names its subject keys in `scenario.yaml`. A built-in claim has one instance per distinct subject key of its kind found in the run's records. The key uses none of the evidence records the evaluator reads, so missing evidence does not remove a claim: C-S2-02 keeps `invocation:<invocation_id of email.send>` when the PDP record is absent, and is evaluated to `insufficient_evidence`. A declared claim whose subject appears in no record is still evaluated, to `insufficient_evidence`, and still needs an expected status. A new kind of subject is added with the evaluator that needs it, together with the field its key is taken from.
+4. **Two-way check.** `expected.yaml` states, for each variant, the expected status of every evaluated claim, by that identifier, and the expected gaps. A claim in `expected.yaml` that is not evaluated fails the test, and so does an evaluated claim with no expected status.
+5. **Built-in claims are fixed.** They are fixed in analyzer code, as ADR-0015 clause 4 fixes their carrying elements. A scenario can add claims; it cannot remove a built-in one.
+
+**Consequences.** Amends ADR-0005: claims are evaluated from the scenario definition and the built-in claims, and tests still assert statuses per variant. ARCHITECTURE §2's `analyze/` row changes from "claims from `expected.yaml` + built-in claims" to "claims from `scenario.yaml` + built-in claims". When the S1–S3 fixtures are written, the scenario-specific claims ARCHITECTURE §7 lists (C-S2-01, C-S2-02, C-S3-01) are declared in each scenario's `scenario.yaml`; their expected statuses do not change. `expected.yaml` keys each status by the identifier in clause 3. Scenario scripts give each tool call an `invocation_id` that stays the same across the scenario's variants. ADR-0017 and later ADRs whose gap rules fire per evaluated claim rely on this. Proposed; acceptance waits on OD-6 (#32).
+
+**Alternatives.**
+1. Keep declaring claims in `expected.yaml` (rejected: the oracle chooses which conclusions exist, so a claim and its gap can disappear by being left out of it).
+2. Only built-in claims (rejected: every scenario-specific claim, such as C-S2-01, would need analyzer code).
+3. A separate claims file per scenario (rejected: one more file per scenario, with nothing gained over `scenario.yaml`).
+4. Identify a claim by `claim_id` alone (rejected: a built-in claim that applies per invocation has several instances in one run).
+5. Identify the subject by its `record_id` (rejected: a runtime record and a tap record of the same call would give a per-invocation claim two instances, and under ADR-0006 leaving out an earlier record shifts later IDs, so `scenario.yaml` could not name one subject for every variant).
 
 ---
 
