@@ -12,7 +12,14 @@ dependencies = [
     # models the mirror of the canonical JSON Schema, and issue EN-2 asks for them,
     # so the package cannot validate a record without it. Pinned by uv.lock.
     "pydantic>=2.7",
+    # EN-6: Typer provides the `ae` command line. ADR-0014 names it, the planned
+    # commands (run, analyze, verify) share it, and it gives argument parsing, --help
+    # and usage errors that would otherwise be hand-written. Pinned by uv.lock.
+    "typer>=0.29",
 ]
+
+[project.scripts]
+ae = "agentic_evidence.cli:app"
 
 [dependency-groups]
 dev = [
