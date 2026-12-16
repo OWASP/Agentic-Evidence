@@ -203,7 +203,7 @@ class Trace(_Strict):
 
     trace_id: str = Field(min_length=1)
     span_id: str = Field(min_length=1)
-    parent_span_id: str | None = None
+    parent_span_id: Annotated[str, Field(min_length=1)] | None = None
 
 
 class Correlation(_Strict):
