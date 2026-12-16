@@ -22,6 +22,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0014 | Tooling: uv, ruff, mypy, pytest, Typer | Proposed |
 | ADR-0015 | Record provenance and claim-status semantics | Proposed |
 | ADR-0016 | `descriptor_digest` carries a profile; comparison requires equal profiles | Proposed |
+| ADR-0019 | `ae inspect`: input, output sections and exit codes | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -181,6 +182,117 @@ Format: Context → Decision → Consequences → Alternatives considered.
 
 ---
 
+
+## ADR-0019 — `ae inspect`: input, output sections and exit codes
+
+**Target:** the first `ae` command (#68). No record kind, schema file or documented claim status changes.
+
+**Context.** The repository has a record schema (`schemas/evidence/v0.1/record.schema.json`), the record models and digest helpers in `src/agentic_evidence/model/record.py`, and 19 example records in `schemas/evidence/v0.1/examples/`, but nothing a person can run. ADR-0014 names Typer and the `ae` command, and HANDOFF places `ae run` in M2, `ae analyze` in M3 and `ae verify` in M4. #68 asks for a read-only command that shows an investigator what the records of one run contain, without gaps or claims, and CONTRIBUTING requires an ADR before a public CLI is written. The models check shape only: nothing yet recomputes `payload_digest` or `record_digest` from a record's content (`record.py` module docstring). Record content is attacker-controlled (SE-1 to SE-3).
+
+**Decision.**
+
+1. **Command.** `ae inspect PATH`. It reads records and writes a report; it never writes, changes or creates a record, and it assigns no trust. `ae` stays a group of subcommands, so `ae run`, `ae analyze` and `ae verify` can be added beside it. Its only option in this version is `--help`.
+2. **Input.**
+   - A file ending in `.jsonl`: one record per line, UTF-8. Empty lines are skipped. A record's location is `line N`.
+   - A file ending in `.json`: one record. Its location is the file name.
+   - A directory: every regular file directly in it whose name ends in `.json`, one record each, read in code-point order of file name. Subdirectories, symlinks and other files are not read; the Run section counts and names them. Its locations are file names.
+   - Any other `PATH`, or one that does not exist or cannot be opened, is a usage or input error (clause 5).
+3. **Accepting a record.** Each record is parsed from JSON on its own and validated by constructing `EvidenceRecord` from the parsed object, as `tests/schema/` does. A record is *rejected*, counted, and listed under Problems with its location and a short reason when it is larger than 64 KiB (the SE-1 default), is not valid UTF-8 or JSON, is not a JSON object, repeats a key (the strict loader in #65, once merged), fails the model, or comes after the 10,000th record read (SE-1). A rejected record appears in no other section. One rejected record does not stop the others from being read.
+4. **Output.** Plain text on stdout, sections in this order, each always present:
+   - **Run.** Each distinct `run_id` among accepted records, sorted; records read (accepted plus rejected); records rejected; files ignored (clause 2).
+   - **Timeline.** One line per accepted record: `collected_at`, `record_id`, `kind`, `source.component`, `trust`, sorted by `collected_at` then `record_id`. The heading names the clock (EV-6). The order states when the recorder collected each record, not that one event occurred after another (ADR-0015 clause 1).
+   - **Trust.** The number of accepted records carrying `asserted`, `observed` and `verified`. This is the `trust` value each record carries. `EvidenceRecord` rejects a value its `source.channel` does not allow, but `inspect` cannot tell whether the record really arrived on that channel (#33).
+   - **Invocations.** Accepted records grouped by `correlation.invocation_id`, groups sorted by ID and records in Timeline order, then the number of records with no `invocation_id`. It reads `correlation`, not `payload` (#67, examples Q4), and uses #67's invocation groups if that has landed.
+   - **Problems.** One line per problem, or `none`: accepted records in Timeline order, then rejected records in location order, then problems of the run as a whole. A problem is: a rejected record (clause 3); a `payload_digest` that differs from `payload_digest(payload)`; a `record_digest` that differs from `record_digest(record)`; more than one `run_id`; a `record_id` that appears more than once (the inputs #67 rejects). Both helpers in `record.py` hash the parsed object as read, without defaults or coercion; `record_digest` excludes only the `record_digest` field. A record with a digest problem stays in the other sections, because `inspect` cannot tell whether the digest or the content is the one that changed.
+   - **Not evaluated.** The fixed line `Gaps and claims are not evaluated by this version.`
+
+   Output for `ae inspect schemas/evidence/v0.1/examples/` (all 19 digests reproduce today):
+
+   ```text
+   Run
+     run_id:            run_ex_0001
+     records read:      19
+     records rejected:  0
+     files ignored:     1 (README.md)
+
+   Timeline (collection time: collected_at, then record_id)
+     2026-01-01T00:00:01.001Z  rec_ex_0001  run.start                 agent-runtime     asserted
+     2026-01-01T00:00:02.001Z  rec_ex_0002  input.received            agent-runtime     asserted
+     2026-01-01T00:00:03.001Z  rec_ex_0003  retrieval.result          retriever         asserted
+     2026-01-01T00:00:04.001Z  rec_ex_0004  retrieval.result          recorder-tap      observed
+     2026-01-01T00:00:05.001Z  rec_ex_0005  reference.pin             scenario-fixture  asserted
+     2026-01-01T00:00:06.001Z  rec_ex_0006  tool.descriptor.observed  recorder-tap      observed
+     2026-01-01T00:00:07.001Z  rec_ex_0007  tool.descriptor.observed  agent-runtime     asserted
+     2026-01-01T00:00:08.001Z  rec_ex_0008  tool.descriptor.observed  recorder-tap      verified
+     2026-01-01T00:00:09.001Z  rec_ex_0009  agent.decision            agent-runtime     asserted
+     2026-01-01T00:00:10.001Z  rec_ex_0010  authz.decision            pdp               asserted
+     2026-01-01T00:00:11.001Z  rec_ex_0011  authz.decision            gateway           asserted
+     2026-01-01T00:00:12.001Z  rec_ex_0012  authz.decision            recorder-tap      observed
+     2026-01-01T00:00:13.001Z  rec_ex_0013  authz.decision            recorder-tap      verified
+     2026-01-01T00:00:14.001Z  rec_ex_0014  tool.invocation           agent-runtime     asserted
+     2026-01-01T00:00:15.001Z  rec_ex_0015  tool.invocation           recorder-tap      observed
+     2026-01-01T00:00:16.001Z  rec_ex_0016  tool.result               tool:files.write  asserted
+     2026-01-01T00:00:17.001Z  rec_ex_0017  tool.result               recorder-tap      observed
+     2026-01-01T00:00:18.001Z  rec_ex_0018  data.flow                 recorder-tap      observed
+     2026-01-01T00:00:19.001Z  rec_ex_0019  run.end                   agent-runtime     asserted
+
+   Trust (the trust value each accepted record carries)
+     asserted:  11
+     observed:  6
+     verified:  2
+
+   Invocations (correlation.invocation_id)
+     inv_ex_0001 (8 records)
+       rec_ex_0010  authz.decision   pdp               asserted
+       rec_ex_0011  authz.decision   gateway           asserted
+       rec_ex_0012  authz.decision   recorder-tap      observed
+       rec_ex_0013  authz.decision   recorder-tap      verified
+       rec_ex_0014  tool.invocation  agent-runtime     asserted
+       rec_ex_0015  tool.invocation  recorder-tap      observed
+       rec_ex_0016  tool.result      tool:files.write  asserted
+       rec_ex_0017  tool.result      recorder-tap      observed
+     no invocation_id: 11 records
+
+   Problems
+     none
+
+   Not evaluated
+     Gaps and claims are not evaluated by this version.
+   ```
+
+   With `"status": "success"` changed to `"failed"` in `tool.result--tool-files.write--asserted.json`, and a file `broken.json` that is not JSON, Problems reads:
+
+   ```text
+   Problems
+     tool.result--tool-files.write--asserted.json  rec_ex_0016  payload_digest does not match the payload as read
+     tool.result--tool-files.write--asserted.json  rec_ex_0016  record_digest does not match the record as read
+     broken.json  rejected: not valid JSON
+   ```
+
+5. **Exit codes.**
+
+   | Code | Meaning |
+   |------|---------|
+   | 0 | The full report was written, at least one record was read, and Problems is `none`. |
+   | 1 | The full report was written and Problems lists at least one problem. |
+   | 2 | No report: a usage error (Click's own code for one), a `PATH` that is missing, unreadable or of another type, no record found, or any other failure. The reason goes to stderr. |
+
+   An uncaught exception must not exit 1, so 1 always means a complete report. An exit code says only whether `inspect` found problems in the input it checks; it says nothing about the agent run.
+6. **`--help`.** It states the usage line `ae inspect [OPTIONS] PATH`, the three input forms, the sections, that `inspect` checks records against the v0.1 record model and recomputes `payload_digest` and `record_digest`, that it does not evaluate gaps or claims, and the three exit codes.
+7. **Determinism and content.** The report depends only on the bytes read: no wall-clock time, network or LLM (CONTRIBUTING rule 4, RT-2, RT-3), no absolute paths, sorted input and sorted sections (DT-4), UTF-8 and `\n` line endings on every OS, and no colour. Record content goes to no interpreter, template engine, shell or LLM (SE-3). Every string taken from a record or a file name is printed as escaped text (SE-2): control characters, DEL, U+2028, U+2029 and Unicode bidirectional controls as `\uXXXX`, and `\` as `\\`, so a record cannot add a line to the report or move text on the terminal. A rejection reason names the field and the failed check and quotes no more than 80 characters of record content.
+8. **Claims made.** `inspect` states only what it checks: that a record was or was not accepted by the v0.1 record model, and that each stored digest does or does not equal the digest `record.py` computes from the record as read. It says nothing about gaps or claims, and nothing beyond the record's own content about who emitted a record or when an event occurred. A matching `record_digest` shows only that the record is consistent with its own digest: anyone who edits a record can recompute it, and a digest never establishes authorship, use or completeness (EV-5). A mismatch shows that the bytes differ from what the digest was computed over; it does not say who changed them, or when. `canonical_json` is a stand-in for the canonical form DT-3 still has to fix, so a mismatch may also come from a different serializer.
+
+**Consequences.** `ae inspect` becomes the first runnable command, ahead of M2, as #68 asks; it is not in HANDOFF's milestone lists, and the code PR adds it. Typer becomes a runtime dependency under ADR-0014 and needs its EN-6 justification in that PR, with the `ae` entry point in `pyproject.toml`. Where the command's module lives is left to the code PR. The code PR carries a golden test of the output above, a tampered copy that exits 1, a test that shuffled file creation order gives the same output, a record whose `record_id` holds a newline and an ANSI escape, and one test per row of clause 5. `ae verify` (M4) will also recompute digests: both use the same `record.py` helpers, and `inspect` does not read bundles. Once DT-3 fixes the canonical form, the helpers change and `inspect` follows without an ADR. Under ADR-0015 clause 3, once accepted, a verifying record never counts as another record of its kind; Trust counts records by trust level only, so it is unaffected, and the two `verified` examples are listed as records. Gap or claim sections, a machine-readable format and bundle input each need a new ADR. Proposed; acceptance waits on OD-6 (#32).
+
+**Alternatives.**
+1. JSON output, or a `--format` option (deferred: a machine format is a contract of its own, and #68 asks for text for an investigator).
+2. Read evidence bundles (deferred to M4: the bundle format and SE-5 import hardening do not exist yet).
+3. Stop at the first invalid record (rejected: SE-1 asks for rejection with a counted error, and one bad record would hide the rest).
+4. Leave records with a digest problem out of the Timeline (rejected: `inspect` cannot tell whether the digest or the content changed, so leaving them out would be a decision it cannot support).
+5. One non-zero exit code for every failure (rejected: a script cannot tell "the records have problems" from "nothing was read").
+6. Validate with `record.schema.json` and `jsonschema` at run time (rejected for now: `jsonschema` is a dev dependency, and the parity tests keep the models and the schema in step, ADR-0003).
+7. Order the Timeline by `event_time` (rejected: it is reported by the component and `asserted`; #68 asks for `collected_at`, the recorder's clock).
+8. Make `inspect` part of `ae verify` (rejected: `verify` re-runs analysis on a bundle in M4, and `inspect` needs neither).
 
 ---
 
