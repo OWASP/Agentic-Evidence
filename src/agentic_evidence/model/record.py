@@ -33,7 +33,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # Digest fields are "sha256:" followed by sixty four lowercase hex characters.
 _DIGEST = r"^sha256:[0-9a-f]{64}$"
@@ -370,6 +370,39 @@ class EvidenceRecord(_Strict):
     def _validate_timestamps(cls, value: str) -> str:
         """Both timestamps use the one RFC 3339 UTC form the examples use."""
         return _validate_rfc3339_utc(value)
+
+    @model_validator(mode="after")
+    def _reject_explicit_null_tap_descriptor_digest(self) -> EvidenceRecord:
+        """Absent is allowed on a tap invocation, explicit ``null`` is not.
+
+        The schema forbids the field entirely on a tap ``tool.invocation``
+        (presence, not value), so a field written as ``null`` on the wire must
+        fail here even though the field type allows null elsewhere. Checking
+        ``model_fields_set`` separates a written ``null`` from an absent field,
+        which the field value alone cannot do. Non-null values are still
+        rejected by ``model_post_init``.
+        """
+        if self.source.channel is not SourceChannel.INTERCEPTION:
+            return self
+        if self.kind is not RecordKind.TOOL_INVOCATION:
+            return self
+        if not isinstance(self.payload, ToolInvocationPayload):
+            return self
+        if (
+            "descriptor_digest" in self.payload.model_fields_set
+            and self.payload.descriptor_digest is None
+        ):
+            raise ValueError(
+                "payload.descriptor_digest must be absent on a tap tool invocation, not null"
+            )
+        if (
+            "descriptor_digest" in self.correlation.model_fields_set
+            and self.correlation.descriptor_digest is None
+        ):
+            raise ValueError(
+                "correlation.descriptor_digest must be absent on a tap tool invocation, not null"
+            )
+        return self
 
     def model_post_init(self, __context: object) -> None:
         """Enforce payload kind and the trust rules that follow from the channel."""
