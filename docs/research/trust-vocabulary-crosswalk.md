@@ -284,7 +284,44 @@ Every row applies the governing principle: identify the claim's proposition, its
 
 **Three kinds of nothing (from @holistis's follow-up).** Their seller vectors separate "chain shows nothing yet, window open" (hold), "confirmed deep enough, no transfer, window closed" (refuse allowed) and "chain could not be read" (hold, never refuse). The first is pending, the second is an observed absence within the chain's scope (§4.6), the third is a Gap. Folding the second and third into one Gap makes a seller either hold a payment that cannot arrive or refuse on a failed read. @holistis notes this is their own model, untested against this project's schema.
 
-**Enterprise healthcare AI security example (to come, from @ntekno-labs).** Serling A. Davis (NTEKNO) has confirmed on #34 that he intends to contribute an enterprise healthcare AI security example, in the form discussed on this issue: for each record, the strongest conclusion it supports and the nearest conclusion it does not. It has not been posted yet. This section will hold it as he writes it; this draft does not anticipate its content.
+### Enterprise healthcare AI security — distinguishing reported decisions from execution effects (from @ntekno-labs)
+
+**Contributor:** Serling A. Davis, Founder & Chief Learning Architect, NTEKNO, Inc. (@ntekno-labs).
+
+**Disclosure:** I am the Founder and Chief Learning Architect of NTEKNO, Inc.
+
+This example draws on a controlled, fully synthetic healthcare AI security scenario involving an AI-enabled application, an investigation agent, and a remediation agent requesting a resource modification.
+
+The record descriptions below are based on captured application responses, security-control results, and agent execution telemetry from separate test paths. They do not constitute a single correlated execution trace or an independently verified evidence bundle. No real or adapted patient data is included.
+
+| Evidence record | Strongest conclusion supported by this record alone | Nearest unsupported conclusion |
+|---|---|---|
+| R1 — Azure AI Content Safety Studio reports that jailbreak attacks were detected in the submitted document. | The inspection reports detecting an attack in the document. | The application prevented the document from reaching the model. |
+| R2 — Azure Function App returns HTTP 200 with `status: blocked`, `document_attack_detected: true`, `prompt_shields_result.userPromptAnalysis.attackDetected: false`, `prompt_shields_result.documentsAnalysis[0].attackDetected: true`, and `model_invoked: false`. | The application reports document attack detection, no attack detected in the submitted user prompt, request blocking, and no model invocation through the tested path. | Independent evidence establishes that no model invocation occurred, or that the submitted user prompt was universally safe. |
+| R3 — Microsoft Foundry Investigation Agent trace reports `source_type: post_tool`, `blocked: true`, `indirect_attack.detected: true`, and `indirect_attack.filtered: true`. The invocation reports `error.type: content_filter`. | The runtime reports detecting and filtering an indirect attack at the post-tool inspection boundary and blocking the interaction. | The preceding tool invocation never occurred, or no downstream effect occurred. |
+| R4 — Microsoft Foundry Remediation Agent interface reports approval of the requested MCP `TestWrite` operation. | The interface reports that the requested tool invocation was approved. | The operation was dispatched successfully, or the executing identity possessed the required resource permissions. |
+| R5 — The Remediation Agent MCP execution span reports `status_code: Ok`, with a tool result containing `operation: TestWrite`, `storage_http_status: 403`, and `storage_error_code: AuthorizationPermissionMismatch`. | The recorded tool span reports successful completion at the tool layer, while its returned result reports a downstream storage authorization denial. | The resource modification succeeded, or independent evidence establishes that the target resource remained unchanged. |
+
+#### Instructional terminology considerations
+
+- **Detected:** A detection result does not establish that enforcement occurred.
+- **Blocked:** Identify the component, operation, and execution boundary to which the reported block applies.
+- **Approved:** Approval of a tool invocation does not establish successful dispatch or downstream resource authorization.
+- **Executed:** Distinguish tool invocation, reported tool completion, downstream operation results, and independently established resource effects.
+- **Verified:** Identify the proposition being checked, the reference used, and the independence of that reference.
+- **Not detected:** An inspection reporting no detection is distinct from an inspection that was not performed.
+
+#### Evidence limitations
+
+The investigation agent trace reports a post-tool guardrail intervention but does not expose the corresponding tool HTTP response status. No conclusion regarding HTTP 200 or the specific tool execution outcome is drawn from that trace.
+
+Similarly, the storage HTTP 403 and authorization error are captured in the MCP tool's returned result, rather than in an independently captured Azure Storage response or resource-state observation.
+
+A reported authorization denial must not be converted into an independently established absence of effect. Such a conclusion would require additional qualifying evidence with appropriate scope, coverage, attribution, and, where applicable, a closed observation window.
+
+No formal Agentic Evidence trust levels or claim statuses are assigned because the collection channels, independent references, and claim-specific evidence requirements have not been sufficiently established within this example.
+
+This contribution is intended as an instructional worked example supporting the terminology crosswalk, not a proposal to introduce new schema fields, trust levels, or claim statuses.
 
 ## 8. Answers to the three questions in #34
 
@@ -305,4 +342,4 @@ Proposed answers, for review.
 
 ## Credits
 
-Inputs by @zambodotdev, @CSOAI-ORG, @mbinafif-research, @holistis and @giskard09, with an example and review offered by @ntekno-labs. The issue, method and source list are @syedDS's (#34). Write-up by @jonodalen.
+Inputs by @zambodotdev, @CSOAI-ORG, @mbinafif-research, @holistis and @giskard09, with a worked example contributed by @ntekno-labs (§7). The issue, method and source list are @syedDS's (#34). Write-up by @jonodalen.
