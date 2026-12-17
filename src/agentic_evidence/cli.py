@@ -32,7 +32,10 @@ def main() -> None:
 def inspect(
     path: Annotated[
         Path,
-        typer.Argument(help="A .jsonl file (one record per line) or a folder of .json files."),
+        typer.Argument(
+            metavar="PATH",
+            help="A .jsonl file (one record per line) or a folder of .json files.",
+        ),
     ],
 ) -> None:
     """Show what the evidence records of one run contain.
@@ -40,8 +43,9 @@ def inspect(
     Checks each record against the v0.1 record model and recomputes its digests.
     It does not evaluate gaps or claims, and it can't check who set a record's trust.
 
-    Exit codes: 0 if every record was read and every digest matches, 1 if the report
-    lists problems, 2 if the input can't be used and there is no report.
+    Exit codes: 0 if the report lists no problems, 1 if it lists problems, 2 if the
+    input can't be used (for example, records from more than one run) and there is
+    no report.
     """
     try:
         inspection = inspect_path(path)
