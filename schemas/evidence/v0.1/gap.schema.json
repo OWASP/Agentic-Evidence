@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1.0:gap",
+  "title": "Gap, schema v0.1.0",
+  "description": "Canonical hand written schema (ADR-0003) for the Gap in ARCHITECTURE §3.3. A gap is the analyzer's statement that evidence a security conclusion needs is missing (ADR-0005). It is analyzer output only and is never ingested: the recorder must reject a gap arriving on any channel, because an emitter that could submit gaps could fabricate absences or pre-empt real ones. A gap is not evidence, so it carries no trust field. severity high marks the blocking Gap of ADR-0015 clause 5, which blocks a security conclusion; low degrades a conclusion without blocking it.",
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ruleId": {
+      "type": "string",
+      "pattern": "^G-[A-Z]+-[0-9]{3}$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "gap_id",
+    "run_id",
+    "rule_id",
+    "subject_record_ids",
+    "missing",
+    "blocks_conclusion",
+    "severity"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "gap_id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "run_id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "rule_id": {
+      "$ref": "#/$defs/ruleId"
+    },
+    "subject_record_ids": {
+      "description": "record_id values of the records the gap is about. May be empty when the gap is about a record that does not exist.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      },
+      "uniqueItems": true
+    },
+    "missing": {
+      "description": "Human-readable description of the evidence that is missing.",
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "blocks_conclusion": {
+      "description": "The conclusion the missing evidence blocks or degrades.",
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "severity": {
+      "enum": [
+        "high",
+        "low"
+      ]
+    }
+  }
+}
