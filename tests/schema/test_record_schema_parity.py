@@ -11,7 +11,6 @@ combination from ``examples/README.md`` to fail both.
 from __future__ import annotations
 
 import copy
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -20,6 +19,7 @@ import jsonschema
 import pytest
 
 from agentic_evidence.model.record import EvidenceRecord, RunStartPayload
+from agentic_evidence.model.strict_json import load_record_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "schemas" / "evidence" / "v0.1" / "record.schema.json"
@@ -29,8 +29,7 @@ INVALID_FILES = sorted((Path(__file__).resolve().parent / "fixtures" / "invalid"
 
 
 def _load(path: Path) -> dict[str, Any]:
-    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return loaded
+    return load_record_json(path.read_text(encoding="utf-8"))
 
 
 def _errors(validator: jsonschema.Draft202012Validator, raw: dict[str, Any]) -> str:

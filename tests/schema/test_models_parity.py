@@ -18,7 +18,6 @@ contract. This test checks:
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -32,6 +31,7 @@ from agentic_evidence.model.record import (
     payload_digest,
     record_digest,
 )
+from agentic_evidence.model.strict_json import load_record_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES_DIR = REPO_ROOT / "schemas" / "evidence" / "v0.1" / "examples"
@@ -42,8 +42,7 @@ INVALID_FILES = sorted(INVALID_DIR.glob("*.json"))
 
 
 def _load(path: Path) -> dict[str, Any]:
-    loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return loaded
+    return load_record_json(path.read_text(encoding="utf-8"))
 
 
 def test_examples_are_present() -> None:

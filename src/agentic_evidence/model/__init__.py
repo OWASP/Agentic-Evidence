@@ -8,5 +8,13 @@ from agentic_evidence.model.record import (
     payload_digest,
     record_digest,
 )
+from agentic_evidence.model.strict_json import load_record_json
 
-__all__ = ["EvidenceRecord", "RecordKind", "canonical_json", "payload_digest", "record_digest"]
+__all__ = [
+    "EvidenceRecord",
+    "RecordKind",
+    "canonical_json",
+    "load_record_json",
+    "payload_digest",
+    "record_digest",
+]

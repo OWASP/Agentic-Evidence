@@ -1,0 +1,50 @@
+Run
+  run_id:            run_ex_0001
+  records read:      19
+  records rejected:  0
+
+Timeline (by collected_at, then record_id; not proof of the order events occurred)
+  2026-01-01T00:00:01.001Z  rec_ex_0001  run.start                 agent-runtime     asserted
+  2026-01-01T00:00:02.001Z  rec_ex_0002  input.received            agent-runtime     asserted
+  2026-01-01T00:00:03.001Z  rec_ex_0003  retrieval.result          retriever         asserted
+  2026-01-01T00:00:04.001Z  rec_ex_0004  retrieval.result          recorder-tap      observed
+  2026-01-01T00:00:05.001Z  rec_ex_0005  reference.pin             scenario-fixture  asserted
+  2026-01-01T00:00:06.001Z  rec_ex_0006  tool.descriptor.observed  recorder-tap      observed
+  2026-01-01T00:00:07.001Z  rec_ex_0007  tool.descriptor.observed  agent-runtime     asserted
+  2026-01-01T00:00:08.001Z  rec_ex_0008  tool.descriptor.observed  recorder-tap      verified
+  2026-01-01T00:00:09.001Z  rec_ex_0009  agent.decision            agent-runtime     asserted
+  2026-01-01T00:00:10.001Z  rec_ex_0010  authz.decision            pdp               asserted
+  2026-01-01T00:00:11.001Z  rec_ex_0011  authz.decision            gateway           asserted
+  2026-01-01T00:00:12.001Z  rec_ex_0012  authz.decision            recorder-tap      observed
+  2026-01-01T00:00:13.001Z  rec_ex_0013  authz.decision            recorder-tap      verified
+  2026-01-01T00:00:14.001Z  rec_ex_0014  tool.invocation           agent-runtime     asserted
+  2026-01-01T00:00:15.001Z  rec_ex_0015  tool.invocation           recorder-tap      observed
+  2026-01-01T00:00:16.001Z  rec_ex_0016  tool.result               tool:files.write  asserted
+  2026-01-01T00:00:17.001Z  rec_ex_0017  tool.result               recorder-tap      observed
+  2026-01-01T00:00:18.001Z  rec_ex_0018  data.flow                 recorder-tap      observed
+  2026-01-01T00:00:19.001Z  rec_ex_0019  run.end                   agent-runtime     asserted
+
+Trust (as written in the records; this tool can't check who set it)
+  asserted:  11
+  observed:  6
+  verified:  2
+
+Invocations (by correlation.invocation_id)
+  inv_ex_0001 (8 records)
+    rec_ex_0010  authz.decision   pdp               asserted
+    rec_ex_0011  authz.decision   gateway           asserted
+    rec_ex_0012  authz.decision   recorder-tap      observed
+    rec_ex_0013  authz.decision   recorder-tap      verified
+    rec_ex_0014  tool.invocation  agent-runtime     asserted  tool_name=files.write
+    rec_ex_0015  tool.invocation  recorder-tap      observed  tool_name=files.write
+    rec_ex_0016  tool.result      tool:files.write  asserted
+    rec_ex_0017  tool.result      recorder-tap      observed
+  no invocation_id: 11 records
+
+Problems
+  none
+  Note: a digest mismatch means the content doesn't match its digest, not that
+  someone tampered with it. A match doesn't show who wrote the record.
+
+Not evaluated
+  Gaps and claims are not evaluated by this version.
