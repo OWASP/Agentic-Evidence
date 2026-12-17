@@ -111,6 +111,18 @@ def test_report_says_who_set_trust_is_unchecked() -> None:
     assert "this tool can't check who set it" in _run(EXAMPLES_DIR)[1]
 
 
+def test_help_gives_usage_and_exit_codes() -> None:
+    """ADR-0019 clause 6: the usage line, what is not evaluated, and all three codes."""
+    result = CliRunner().invoke(cli.app, ["inspect", "--help"], terminal_width=200)
+    assert result.exit_code == 0
+    text = " ".join(result.stdout.split())
+    # Typer brackets the argument in the usage line ({PATH}); only its name is checked.
+    assert "inspect [OPTIONS]" in text
+    assert "PATH" in text
+    assert "does not evaluate gaps or claims" in text
+    assert "0 if the report lists no problems, 1 if it lists problems, 2 if" in text
+
+
 def test_ae_entry_point_is_installed() -> None:
     (script,) = entry_points(group="console_scripts", name="ae")
     assert script.load() is cli.app
