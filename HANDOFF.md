@@ -86,7 +86,7 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 ### M5 — Packaging and v0.1.0 release
 - [ ] `deploy/docker-compose.yaml` (app, UI, optional local OTel Collector).
 - [ ] `GETTING_STARTED.md` with a 5-minute walkthrough of S2 `no-influence-link`.
-- [ ] Mapping doc: evidence fields ↔ OTel GenAI semantic conventions (ADR-0012).
+- [x] Mapping doc: evidence fields ↔ OTel GenAI semantic conventions (ADR-0012). `docs/integration/otel-genai-semantic-conventions.md`, pinned to `semantic-conventions-genai@be91a29`.
 - [ ] CycloneDX SBOM attached to release; tag `v0.1.0`.
 
 **Accept when:** a new contributor can go from clone to viewing S2 gaps in the UI in under 10 minutes using only `GETTING_STARTED.md`.
@@ -124,6 +124,7 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-18 | flying-coyote | `docs/integration/otel-genai-semantic-conventions.md` (#ISSUE, scoped in #34): OTel GenAI and MCP attributes mapped to v0.1 record fields, field names only, pinned to `semantic-conventions-genai@be91a29`; `descriptor_digest`, `side_effect` and `caused_by` marked provisional; spans map to `asserted` records; index line in `README.md`; M5 mapping-doc item ticked; no schema change | Re-pin when the conventions stabilize (ADR-0012); revisit the provisional rows after ADR-0016, Q5 and #23 settle |
 | 2026-12-07 | AngeYobo | ADR-0018 in `DECISIONS.md`, status Proposed, target M3: defines evaluator, claim and built-in claim; evaluated claims come from `scenario.yaml` plus built-in claims, each identified by `claim_id` plus its subject key (`invocation:`, `doc:`, `tool:` or `run`), stable across variants; `expected.yaml` stays the oracle with a two-way check; amends ADR-0005; split out of #48 at the maintainer's request. No schema files changed and no milestone state change. | Built-in claim list fixed in M3 with a test each; ARCHITECTURE §2 `analyze/` row once accepted; S1–S3 `scenario.yaml` declare C-S2-01, C-S2-02 and C-S3-01 when their fixtures are written; #48 cites ADR-0018. |
 | 2026-12-06 | sandeep-dhuri | Research write-up `docs/research/attempt-arrival-and-action-at-a-boundary.md` (#24), index line in `docs/research/README.md` and research line in `README.md`. No milestone state change | #26 and ADR-0017 (#48) for the `tool.dispatch` and `effect.observation` candidates, #6 for claims on asserted records, and the dropped-events scenario candidate after v0.1 (section 4 of the write-up) |
 | 2026-12-06 | KainanYuval, carmithersh, AngeYobo | `docs/integration/agentic-process-evidence.md` (#14) and index line in `README.md`: APE statements, timelines and session logs mapped to v0.1 records, with sections on attempted vs dispatched `preToolUse` and agent outcome statements; records carry digests and references, not session content (AGENTS.md §2.8, ADR-0011); APE specs linked at `jfrog/agentic-process-evidence@134783d`, not vendored; example marked provisional; OD-1 (Q1) still open; no schema or milestone change | OD-1 decision (Q1); link ADR-0017 (#48) in place of #47 for dispatch; re-check the example against the record schema in #43 (`args_digest`, `side_effect`, `session_id`) |
