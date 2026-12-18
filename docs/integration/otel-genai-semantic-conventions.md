@@ -11,7 +11,7 @@
 
 **Provisional on the evidence side:** `descriptor_digest` (ADR-0016), `side_effect` (HANDOFF Q5) and `caused_by` (#23) are still changing. Rows that name them may change with those decisions.
 
-**Disclosure:** I have an open PR in the OCSF schema (AI agent telemetry mapping).
+**Disclosure:** I have contributed to the OCSF schema (merged PR #1802).
 
 ## Rules for every row
 
