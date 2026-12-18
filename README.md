@@ -171,6 +171,7 @@ This is the intended end-to-end workflow. Today, only part of step 5 works: `ae 
 - [Research](docs/research/README.md): Research write-ups and the issues they inform.
 - [Glossary](docs/glossary.md): Trust levels, gaps, claims, and other shared terms.
 - [Agentic Process Evidence integration](docs/integration/agentic-process-evidence.md): How to project APE session logs and process evidence into evidence records.
+- [OpenTelemetry GenAI semantic conventions mapping](docs/integration/otel-genai-semantic-conventions.md): Which OTel GenAI and MCP attributes fill which evidence fields, and which fields OTel has no source for (ADR-0012).
 - [Security Policy](SECURITY.md): How to report a vulnerability privately.
 - [Resources](RESOURCES.md): Standards, specifications, and related security projects.
 - [FAQ](FAQ.md): Project scope, evidence trust, telemetry limitations, and contribution questions.
