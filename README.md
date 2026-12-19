@@ -196,6 +196,8 @@ Contributions are welcome in the following areas:
 - Investigation interface improvements.
 - Automated testing and documentation.
 
+If you find this problem space important, please consider giving the repository a ⭐ GitHub star.
+
 Before starting substantial work:
 
 1. Review the open issues and the [milestones](HANDOFF.md#2-milestones). Issues labelled [help wanted](https://github.com/OWASP/Agentic-Evidence/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22) are looking for contributors.
