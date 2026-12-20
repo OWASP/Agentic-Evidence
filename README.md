@@ -51,7 +51,7 @@ Not evaluated
 |---|---|
 | 0 | Every record was accepted and the report lists no problems |
 | 1 | The report lists problems, such as a rejected record or a digest mismatch |
-| 2 | The input can't be used, so there is no report |
+| 2 | The input can't be used (for example, the path is missing, holds no records, or mixes records from more than one run), so there is no report |
 
 **What it can't tell you:**
 
@@ -71,7 +71,7 @@ _Last reviewed: 2026-12-16._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-
 | **M4** Bundle, API, UI | Evidence bundle, `verify`, read-only API, investigation UI | Not started |
 | **M5** v0.1.0 release | Docker Compose, getting-started walkthrough, SBOM | Not started |
 
-`ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its ADR is still under review in [#69](https://github.com/OWASP/Agentic-Evidence/pull/69), so its input, output, and exit codes may change.
+`ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its input, output, and exit codes are set out in ADR-0019 ([#69](https://github.com/OWASP/Agentic-Evidence/pull/69)), which is Proposed like every other ADR, so they may still change.
 
 All architecture decisions in [DECISIONS.md](DECISIONS.md) are currently **Proposed**; none is accepted yet. The record schema doesn't yet apply ADR-0015 and ADR-0016; the [schema README](schemas/evidence/v0.1/README.md#known-differences-from-the-proposed-adrs) lists the differences.
 
@@ -195,6 +195,8 @@ Contributions are welcome in the following areas:
 - Research write-ups that map external standards, tools, or studies onto the evidence model.
 - Investigation interface improvements.
 - Automated testing and documentation.
+
+If you find this problem space important, please consider giving the repository a ⭐ GitHub star.
 
 Before starting substantial work:
 
