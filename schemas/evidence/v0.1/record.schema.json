@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1.0:record",
+  "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1:record",
   "title": "Evidence record, schema v0.1.0",
   "description": "Canonical hand written schema (ADR-0003). The pydantic models in src/agentic_evidence/model/record.py mirror it and are checked against it by tests/schema/test_record_schema_parity.py.",
   "$defs": {
@@ -441,7 +441,12 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "0.1.0"
+      "description": "The schema version the record was written for (ADR-0020). Any 0.1 patch release is accepted; the record is always validated against this schema, never against the version it declares.",
+      "type": "string",
+      "pattern": "^0\\.1\\.(0|[1-9][0-9]*)$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
     },
     "record_id": {
       "$ref": "#/$defs/nonEmptyString"
