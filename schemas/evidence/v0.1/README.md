@@ -3,7 +3,12 @@
 Canonical JSON Schema (draft 2020-12) for `record`, `gap`, `claim`, and `bundle-manifest` (ADR-0003).
 This is the published contract; the pydantic models in `src/agentic_evidence/model/` mirror it.
 
-**Status:** `record.schema.json` is present and validates all 19 hand-written examples; `gap`, `claim`, and `bundle-manifest` schemas remain pending M1 (see [HANDOFF.md](../../../HANDOFF.md)).
+**Status:** `record.schema.json` is present and validates all 19 hand-written examples.
+`bundle-manifest.schema.json` is present (#37), with its tests in `tests/schema/test_bundle_manifest_schema.py`; no pydantic model mirrors it yet.
+`gap` and `claim` schemas remain pending M1 (see [HANDOFF.md](../../../HANDOFF.md)).
+
+`bundle-manifest.schema.json` pins `integrity` to `sha256-manifest` (EV-7, ADR-0009), requires `scenario`, `variant` and `seed` (DT-1), and lists exactly `claims.json`, `expected.json`, `gaps.json` and `records.jsonl`, sorted by path (DT-3), each with a flat file name that cannot traverse out of the bundle (SE-5).
+A SHA-256 manifest detects accidental change only: anyone who can edit a bundle can rewrite its digests too.
 Hand-written example records for every kind in ARCHITECTURE §3.2 are in [examples/](examples/README.md); the record schema and the pydantic models both have to validate them.
 
 ## Known differences from the Proposed ADRs

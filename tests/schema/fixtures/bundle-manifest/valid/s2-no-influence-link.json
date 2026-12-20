@@ -1,0 +1,30 @@
+{
+  "files": [
+    {
+      "path": "claims.json",
+      "sha256": "227786a72d00b0b9d2c3e5fd5cf7426e5df4e331fdfbab2fb56c87f29a49c5ff"
+    },
+    {
+      "path": "expected.json",
+      "sha256": "33a90807caa73eb8541035520a4f8492fad401396d3d4cb5642d041d9536b15b"
+    },
+    {
+      "path": "gaps.json",
+      "sha256": "ba8b08637cbeee2740c3235a61b164fa96635c262f9b18c2ca2896fed83fc07e"
+    },
+    {
+      "path": "records.jsonl",
+      "sha256": "280f0a2612bb2ca4dac630ef313fdae908782762728afbf8b3fd65a827a4fc85"
+    }
+  ],
+  "integrity": "sha256-manifest",
+  "run_id": "run_ex_0001",
+  "scenario": "s2-retrieval-poisoning",
+  "schema_version": "0.1.0",
+  "seed": 42,
+  "tool_versions": {
+    "agentic_evidence": "0.1.0",
+    "python": "3.12.8"
+  },
+  "variant": "no-influence-link"
+}
