@@ -13,3 +13,4 @@ Each one states the question, method, sources, findings, and limitations, and li
 - [Mapping OWASP Agent Control Standard (ACS) decisions to Agentic Evidence records](acs-mapping.md) (#15)
 - [Attempt, arrival and action at a boundary: one worked example from an agent study](attempt-arrival-and-action-at-a-boundary.md) (#24)
 - [Who actually replied? Identity and request linkage in agent handoffs](agent-handoff-reply-identity.md) (#64, #26)
+- [Is a fixed "reference only; no action, approval or verification performed" reply evidence about approval or verification?](fixed-reference-only-reply-evidence.md) (#84)
