@@ -12,7 +12,7 @@ This is the published contract; the pydantic models in `src/agentic_evidence/mod
 A SHA-256 manifest detects accidental change only: anyone who can edit a bundle can rewrite its digests too.
 Hand-written example records for every kind in ARCHITECTURE §3.2 are in [examples/](examples/README.md); the record schema and the pydantic models both have to validate them.
 
-Gap fixtures are in `tests/schema/fixtures/gap/valid/` and `tests/schema/fixtures/gap/invalid/`, tested by `tests/schema/test_gap_schema.py`. They are kept out of `examples/` and `fixtures/invalid/` because the record tests load every `.json` file there. Gaps are analyzer output only and are never ingested; the record schema rejects a gap object.
+Gap fixtures are in `tests/schema/fixtures/gap/valid/` and `tests/schema/fixtures/gap/invalid/`, tested by `tests/schema/test_gap_schema.py`. They are kept out of `examples/` and `fixtures/invalid/` because the record tests load every `.json` file there. Gaps are analyzer output only and are never ingested; the record schema rejects a gap object. Enforcement at ingest is deferred to the recorder ingestion issue (#33).
 
 ## Known differences from the Proposed ADRs
 

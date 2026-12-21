@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1.0:gap",
   "title": "Gap, schema v0.1.0",
-  "description": "Canonical hand written schema (ADR-0003) for the Gap in ARCHITECTURE §3.3. A gap is the analyzer's statement that evidence a security conclusion needs is missing (ADR-0005). It is analyzer output only and is never ingested: the recorder must reject a gap arriving on any channel, because an emitter that could submit gaps could fabricate absences or pre-empt real ones. A gap is not evidence, so it carries no trust field. high blocks a security conclusion and low degrades it (ARCHITECTURE §3.3). Under ADR-0015 clause 5 (Proposed), high is the blocking Gap.",
+  "description": "Canonical hand written schema (ADR-0003) for the Gap in ARCHITECTURE §3.3. A gap is the analyzer's statement that evidence a security conclusion needs is missing (ADR-0005). Gaps are analyzer output only and are never ingested from emitters; an emitter that could submit gaps could fabricate absences or pre-empt real ones. Enforcement of that boundary is deferred to the recorder ingestion issue (#33). A gap is not evidence, so it carries no trust field. high blocks a security conclusion and low degrades it (ARCHITECTURE §3.3). Under ADR-0015 clause 5 (Proposed), high is the blocking Gap.",
   "$defs": {
     "nonEmptyString": {
       "type": "string",

@@ -38,6 +38,7 @@ INVALID_FIELD = {
     "missing-empty.json": "missing",
     "rule-id-free-form.json": "rule_id",
     "rule-id-lowercase.json": "rule_id",
+    "rule-id-mixed-case.json": "rule_id",
     "rule-id-two-digits.json": "rule_id",
     "rule-id-with-trailing-newline.json": "rule_id",
     "schema-version-0.2.0.json": "schema_version",
@@ -102,6 +103,11 @@ def test_schema_has_a_urn_id_and_no_remote_refs() -> None:
     assert all(ref.startswith("#/$defs/") for ref in refs)
 
 
+def test_schema_id_is_exact() -> None:
+    """The gap schema $id is pinned, so a typo in it fails this test."""
+    assert _load(GAP_SCHEMA_PATH)["$id"] == "urn:owasp:agentic-evidence:schema:evidence:0.1.0:gap"
+
+
 def test_schema_version_matches_the_record_schema() -> None:
     """Gap and record carry the same schema_version const (issue #38)."""
     gap = _load(GAP_SCHEMA_PATH)
@@ -153,6 +159,7 @@ def test_record_schema_rejects_a_gap(
     [
         ("G-AUTHZ-001", True),
         ("G-DESC-004", True),
+        ("G-authz-001", False),
         ("G-AUTHZ-001\n", False),
         ("G-AUTHZ-001\r", False),
         ("G-AUTHZ-001\r\n", False),
@@ -166,6 +173,7 @@ def test_record_schema_rejects_a_gap(
     ids=[
         "existing_rule",
         "proposed_rule",
+        "lowercase_family",
         "trailing_lf",
         "trailing_cr",
         "trailing_crlf",
