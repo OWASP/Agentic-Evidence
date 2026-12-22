@@ -64,7 +64,7 @@ _Last reviewed: 2026-12-19._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-
 
 | Milestone | Scope | Status |
 |---|---|---|
-| **M0** Repo hygiene and governance | Governance docs, issue forms, CI, secret scanning, Dependabot, doc-link test | Done. , ADR acceptance, remaining repo settings |
+| **M0** Repo hygiene and governance | Governance docs, issue forms, CI, secret scanning, Dependabot, doc-link test | Mostly done. Open: who can accept ADRs ([#32](https://github.com/OWASP/Agentic-Evidence/issues/32)), ADR acceptance, remaining repo settings |
 | **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `bundle-manifest` schema ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)). Open: `gap` schema ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38), in review in [#81](https://github.com/OWASP/Agentic-Evidence/pull/81)), `claim` schema, the `gap`, `claim` and `bundle-manifest` models, the schema versioning policy ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35)), per-claim status derivation ([#6](https://github.com/OWASP/Agentic-Evidence/issues/6)), schema and model parity fixes ([#62](https://github.com/OWASP/Agentic-Evidence/issues/62), [#63](https://github.com/OWASP/Agentic-Evidence/issues/63)), and the final canonical number format |
 | **M2** Deterministic core, correlation contract, S1 | Clock, IDs, stub agent, recorder, store, S1; a tool boundary interface with a mock tool, and explicit invocation linking across it | Not started. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) |
 | **M3** Correlation, gap rules, claims, S2/S3 | Gap rules, claim evaluators, S2 and S3 | Not started. One early slice, record linking, is open for contributors ([#67](https://github.com/OWASP/Agentic-Evidence/issues/67)) |
@@ -75,9 +75,9 @@ _Last reviewed: 2026-12-19._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-
 | Milestone | Release | Scope |
 |---|---|---|
 | **M5** Identity across a handoff | v0.2.0 | Synthetic scenario S4: two agents share one tool credential across a handoff. Handoff and credential evidence, agent identity model (OD-4), dispatch and effect evidence (ADR-0017) |
-| **M6** Local MCP adapter | v0.2.0 | The S4 variants over a real local MCP server and downstream API, with a scripted client and no live LLM (OD-5) |
-| **M7** Other tool types | v0.3.0 | Skills, in-process function tools, direct HTTP APIs, provider-hosted tools; a table of what each adapter can and can't observe |
-| **M8** API, UI, Docker Compose | v0.3.0 | Read-only API, investigation UI (OD-2), local deployment |
+| **M6** Session import and local MCP adapter | v0.2.0 | One offline importer for recorded agent sessions; the S4 variants over a real local MCP server and downstream API, with a scripted client and no live LLM (OD-5) |
+| **M7** Other tool types | v0.3.0 | Skills, in-process function tools, direct HTTP APIs, provider-hosted tools; synthetic scenario S5, a test command that exits cleanly but runs zero tests; a table of what each adapter can and can't observe |
+| **M8** API, UI, Docker Compose | v0.3.0 | Read-only API, investigation UI (OD-2), shareable export, local deployment |
 
 `ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its input, output, and exit codes are set out in ADR-0019 ([#69](https://github.com/OWASP/Agentic-Evidence/pull/69)), which is Proposed like every other ADR, so they may still change.
 
