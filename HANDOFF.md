@@ -2,7 +2,7 @@
 
 The live state of the project. Whoever picks this up next — human or agent — starts here. **Update this file in every PR that changes project state.**
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-21_
 
 ---
 
@@ -34,13 +34,19 @@ Removed as redundant: the old `GETTING_STARTED.md` (a contribution guide duplica
 
 ## 2. Milestones
 
-Work strictly in order. Don't start a milestone until the previous one's acceptance criteria pass.
+| Release | Milestones |
+|---|---|
+| v0.1.0: evidence core, synthetic only | M0 to M4 |
+| v0.2.0: identity across a handoff, local MCP | M5, M6 |
+| v0.3.0: other tool types, API and UI | M7, M8 |
+
+Work strictly in order. Don't start a milestone until the previous one's acceptance criteria pass. Exceptions: read-only work on existing records (`ae inspect`, #68), record linking (#67), and research or ADRs for a later milestone.
 
 ### M0 — Repo hygiene and governance
 - [ ] Maintainer review of `DECISIONS.md`; mark accepted ADRs.
 - [x] `SECURITY.md` (private vulnerability reporting via GitHub), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (OWASP), `CODEOWNERS`.
 - [x] Issue templates: bug, scenario proposal, gap-rule proposal, schema change (plus research).
-- [x] README/FAQ links resolve (old `GETTING_STARTED.md` folded into `CONTRIBUTING.md`; recreated in M5).
+- [x] README/FAQ links resolve (old `GETTING_STARTED.md` folded into `CONTRIBUTING.md`; recreated in M4).
 - [ ] Reply on issue #1; schedule a schema-alignment discussion (OD-1).
 - [x] CI skeleton: GitHub Actions running ruff, mypy, pytest on an empty package; secret scanning; Dependabot. (Not yet run on GitHub.)
 - [ ] Repo settings: create labels, enable private vulnerability reporting, enable GitHub secret scanning + push protection, require CI on `main`.
@@ -56,56 +62,97 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 
 **Accept when:** `make schema-check` validates hand-written example records for every kind in ARCHITECTURE §3.2; parity test passes; digests stable across runs and OSes in CI matrix (ubuntu, macos).
 
-### M2 — Deterministic core + S1
+### M2 — Deterministic core, correlation contract, S1
+
+**Blocked by:** the channel rules in #33. The recorder can't assign trust until they are settled.
+
 - [ ] `clock.py`, `ids.py`, lint ban on nondeterministic calls.
 - [ ] `sim/` stub agent, mock tools, retriever, PDP; scenario loader.
 - [ ] `telemetry/` with deterministic OTel IdGenerator; in-memory exporter in tests.
 - [ ] `recorder/` (validation, limits, trust assignment), `store/` (SQLite insert-only).
+- [ ] ADR for the correlation contract: the caller creates one `invocation_id` per logical call and it is passed across every tool boundary; a missing or duplicate ID is a gap, never a guess from timing, matching arguments or a shared credential.
+- [ ] Tool boundary interface (call, tap, result), with the mock tools as its only implementation.
+- [ ] Tests for a missing ID, a duplicate ID, a retry, and two interleaved calls with identical arguments.
 - [ ] `s1-benign` with variants `full`, `runtime-only`.
 - [ ] `ae run`.
 
-**Accept when:** running S1 twice with the same seed yields byte-identical `records.jsonl`; a record with an invalid schema is rejected and counted; `runtime-only` records are all `asserted`.
+**Accept when:** running S1 twice with the same seed yields byte-identical `records.jsonl`; a record with an invalid schema is rejected and counted; `runtime-only` records are all `asserted`; the two interleaved calls stay distinct by `invocation_id` alone.
 
 ### M3 — Correlation, gap rules, claims, S2, S3
-- [ ] `correlate/` graph from explicit fields only.
+- [ ] `correlate/` graph from explicit fields only. Record linking (#67) is an early slice and can start now.
 - [ ] All v0.1 gap rules (ARCHITECTURE §6) with positive/negative tests.
 - [ ] Claim evaluators: authorization, influence, descriptor-identity, outcome.
+- [ ] Outcome test: a `tool.result` that reports success supports only "the tool reported success", not that the work was done or had an effect.
 - [ ] `s2-retrieval-poisoning` (3 variants), `s3-descriptor-modification` (3 variants), each with `expected.yaml`.
 - [ ] `ae analyze`.
 
 **Accept when:** every variant's gaps and claim statuses match `expected.yaml` exactly; no code path emits "detected".
 
-### M4 — Bundle, API, UI
+### M4 — Reconstruct, bundle and v0.1.0 release
+- [ ] `ae reconstruct`: text report of the execution path, evidence, gaps and claims, with supporting and contradicting records. Record content is printed as escaped text, the same rule SE-2 sets for the UI.
 - [ ] Deterministic bundle export + `ae verify` (recompute, revalidate, re-analyze).
 - [ ] Import hardening (SE-5) with zip-slip/zip-bomb tests.
-- [ ] FastAPI read-only API on 127.0.0.1.
-- [ ] Streamlit UI: run list, timeline (collected_at / event_time toggle), event detail (escaped), correlation graph, gaps, claims with supporting/contradicting records.
-- [ ] Decide OD-2.
-
-**Accept when:** golden bundles for all 8 variants committed and verified in CI; UI renders a payload containing `<script>` and Markdown as literal text (test).
-
-### M5 — Packaging and v0.1.0 release
-- [ ] `deploy/docker-compose.yaml` (app, UI, optional local OTel Collector).
+- [ ] Tamper tests that show the limit of an unsigned manifest: `ae verify` fails when a record is edited or removed, and passes when the attacker also rebuilds the manifest. The second result is documented, not hidden (EV-7, ADR-0009).
 - [ ] `GETTING_STARTED.md` with a 5-minute walkthrough of S2 `no-influence-link`.
-- [ ] Mapping doc: evidence fields ↔ OTel GenAI semantic conventions (ADR-0012).
+- [ ] Mapping doc: evidence fields ↔ OTel GenAI semantic conventions (ADR-0012, #82).
 - [ ] CycloneDX SBOM attached to release; tag `v0.1.0`.
 
-**Accept when:** a new contributor can go from clone to viewing S2 gaps in the UI in under 10 minutes using only `GETTING_STARTED.md`.
+**Accept when:** golden bundles for all 8 variants committed and verified in CI; `ae reconstruct` prints a payload containing `<script>`, Markdown and terminal escape sequences as inert text (test); a new contributor can go from clone to viewing S2 gaps on the command line in under 10 minutes using only `GETTING_STARTED.md`; someone who didn't build the scenario can state, from the S2 bundle alone, which conclusions it supports and which it doesn't.
+
+### M5 — Identity across a handoff (v0.2.0)
+- [ ] Settle OD-4 far enough to separate an agent's display name, its running instance and the credential's subject.
+- [ ] Record shapes for a handoff and for a presented credential. Raw tokens are never recorded.
+- [ ] Dispatch and effect evidence (ADR-0017), once accepted.
+- [ ] Synthetic scenario S4: two agents share one tool credential across a handoff, and the tool calls a downstream API. Variants and expected statuses are set in its scenario-proposal issue.
+
+**Accept when:** every S4 variant matches its `expected.yaml`; no shared-credential variant gives `supported` for "the specialist agent made this call".
+
+### M6 — Session import and local MCP adapter (v0.2.0)
+- [ ] Decide OD-5: whether real ingestion is added, and what trust it gets.
+- [ ] One offline importer for recorded agent sessions, chosen after OD-1. Candidates: JFrog APE session logs and agent-strace trace schema v1. Imported records are `asserted`, including ones another tool's proxy captured.
+- [ ] Each source declares what it can't capture. A gap says whether the source could never have recorded the evidence, or should have and didn't.
+- [ ] Local MCP server, downstream API and recorder tap, driven by a scripted client. No live LLM.
+- [ ] Local issuer for synthetic test tokens.
+- [ ] Tests for a tap that is down, lost trace context, and sampled-out or dropped records. Each gives a gap; the adapter never falls back to self-reports without saying so.
+
+**Accept when:** the S4 variants give the same gaps and claim statuses over local MCP as in the simulator; no imported record is `observed` or `verified`; with the tap down, no claim that needs it is `supported`.
+
+### M7 — Other tool types (v0.3.0)
+- [ ] Adapters for in-process function tools, skills, direct HTTP APIs and provider-hosted tools.
+- [ ] Skill evidence: digest of the skill files at load. Loading a skill doesn't show that the agent followed it.
+- [ ] Synthetic scenario S5: a coding agent's test command exits 0 but runs zero tests. "The tests passed" must not be `supported`.
+- [ ] Coverage table: what each adapter can and can't observe, generated from the declarations added in M6.
+
+**Accept when:** each adapter has a test showing that its main blind spot is reported as a gap; every S5 variant matches its `expected.yaml`.
+
+### M8 — API, UI and Docker Compose (v0.3.0)
+- [ ] Decide OD-2. One option to weigh is a single offline HTML file per bundle, with no server.
+- [ ] Shareable export that leaves out retained content by default and previews what it would disclose.
+- [ ] FastAPI read-only API on 127.0.0.1.
+- [ ] Investigation UI: run list, timeline (collected_at / event_time toggle), event detail (escaped), correlation graph, gaps, claims with supporting/contradicting records.
+- [ ] `deploy/docker-compose.yaml` (app, UI, optional local OTel Collector).
+
+**Accept when:** the UI renders a payload containing `<script>` and Markdown as literal text (test); `docker compose up` shows the S2 gaps in the UI.
 
 ### After v0.1 (candidates, not committed)
 
 Each needs its own issue or ADR:
 
-- OTLP and log ingestion adapters, where lossy mappings become gaps and ingested records default to `asserted` (OD-5).
+- OTLP and general log ingestion adapters beyond M6, where lossy mappings become gaps and ingested records default to `asserted` (OD-5).
 - Signing and attestation of records or bundles (OD-3).
+- Hardware attestation (TEE) as evidence about where a model or tool ran. It can support "this software stack was attested", not that its output is correct.
+- Research: check whether the evidence cited by an LLM trace evaluator exists and supports its verdict. Runs outside the analyzer, on synthetic data; an evaluator's verdict never sets a claim status (SE-3).
 - Scenarios that test the project's own claims: evidence tampering, dropped events, out-of-order events.
-- Further scenarios: identity/delegation misuse, memory poisoning, MCP tool rug-pull, authorization bypass.
+- Further scenarios: delegation misuse beyond S4, memory poisoning, MCP tool rug-pull, authorization bypass.
 - A published findings report on which evidence was and wasn't sufficient, per scenario.
 
 ## 3. Next action (start here)
 
-**M0, remaining:** open a PR from `m0/repo-hygiene` and get CI green on GitHub; a maintainer reviews `DECISIONS.md`, responds to issue #1, and applies the repo settings listed in the M0 checklist.
-M1 schema work can start in parallel, because schema 0.x is explicitly unstable, but don't publish anything as "v1" until OD-1 is resolved.
+1. **M0:** decide who can accept ADRs (OD-6, #32), then set a status on each ADR. Finish the repo settings in the M0 checklist and record OD-1 on issue #1.
+2. **M1:** finish the `gap` schema (#38, in review in #81), the `claim` schema, the `gap`, `claim` and `bundle-manifest` models, and the round-trip test.
+3. **Before M2:** settle the channel rules (#33) and open the correlation contract ADR.
+
+Schema 0.x is explicitly unstable (EN-3). Don't publish anything as "v1" until OD-1 is resolved.
 
 ## 4. Open questions
 
@@ -113,7 +160,7 @@ M1 schema work can start in parallel, because schema 0.x is explicitly unstable,
 |---|----------|-------|----------|
 | Q1 | Adopt, map, or co-design with JFrog agentic-process-evidence? (OD-1) | Maintainers | Schema v1.0 |
 | Q2 | Who has authority to mark ADRs Accepted? (OD-6) | Maintainers | M0 |
-| Q3 | Streamlit or static bundle viewer? (OD-2) | Contributors | M4 |
+| Q3 | Streamlit or static bundle viewer? (OD-2) | Contributors | M8 |
 | Q4 | Default G-TIME-001 skew tolerance — 5s reasonable? | Contributors | M3 |
 | Q5 | Should `side_effect` classification be in the descriptor, the invocation, or both? | Contributors | M3 |
 | Q6 | Define an "influence evidence ladder": levels between "B followed A" and "A caused B" (temporal only, same trace, asserted `caused_by`, observed data flow, verified), so S2 can't be read as a causal claim. Fits inside the four claim statuses or needs an ADR? Research input: [Influence evidence classes](docs/research/influence-evidence-ladder.md) (#39, #23) proposes that it fits the four statuses, that `caused_by` stays a plain list of record IDs for asserted attribution, and that `data.flow` carries observed lineage. Not yet a decision; final statuses depend on ADR-0015 (#42). | Maintainers | M1 schema for `caused_by`, M3 S2 |
@@ -125,6 +172,9 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+
+| 2026-12-21 | syedDS | Milestones refined after reviewing agent-strace, raven-1, TEE inference and trace-evidence articles (§2): reported success is not outcome (M3); tamper tests and outside-reader check (M4); session import, declared capture limits and no silent fallback (M6); S5 clean exit with zero tests (M7); shareable export (M8). TEE and LLM evaluators added as candidates only. No implementation change | Settle OD-6 (#32), #33 and OD-1; open the S5 scenario proposal |
+| 2026-12-21 | syedDS | Milestones replanned (§2): correlation contract and tool boundary added to M2; M4 is now the v0.1.0 release, with a command-line report; new M5 (handoff identity) and M6 (local MCP) for v0.2.0, M7 (other tool types) for v0.3.0; API, UI and Docker Compose moved to M8. §3 rewritten. No implementation change | Settle OD-6 (#32) and #33; open the correlation contract ADR and the S4 scenario proposal |
 | 2026-12-20 | rahulsjha | ADR-0020 in `DECISIONS.md` (#35), status Proposed: one `schema_version` for record, gap, claim and bundle-manifest; directory and `$id` carry MAJOR.MINOR; a `0.x` build accepts only its own MAJOR.MINOR with any patch and always validates against its own schema; what patch, minor and major may change. `schema_version` in `record.schema.json` and `bundle-manifest.schema.json` is now a `0.1.x` pattern (was `const "0.1.0"`) and both `$id`s drop the patch number; `EvidenceRecord` checks it with `src/agentic_evidence/model/versioning.py`; `tests/schema/test_schema_versioning.py` runs each case against both schemas and the model. No milestone state change | Gap and claim schemas use the same `schema_version` rule; the bundle writer sets the manifest version from its build and `ae verify` reports records of another MAJOR.MINOR (M4) |
 | 2026-12-19 | syedDS | `schemas/evidence/v0.1/bundle-manifest.schema.json` (#37): `integrity` is the constant `sha256-manifest` (EV-7, ADR-0009); `scenario`, `variant` and `seed` are required (DT-1); `files` is exactly `claims.json`, `expected.json`, `gaps.json`, `records.jsonl` in path order (DT-3) with flat, traversal-safe names (SE-5) and bare lowercase SHA-256 hex; line breaks rejected in every pattern-checked string. Tests in `tests/schema/test_bundle_manifest_schema.py` with a valid fixture. `gap` and `claim` schemas still open, so M1 is not complete | Pydantic mirror of the manifest with parity tests (ADR-0003); bundle writer and `ae verify` checking the manifest against `SHA256SUMS` in M4 |
 | 2026-12-17 | syedDS, WadekarPrashant | `ae inspect` (#68): command, strict record loading and tests from #70 (syedDS) and #65 (YuvrajVerma09arch); this entry, the current-state lines above, the README status line, the CONTRIBUTING note on runnable commands, and the `--help` exit-code text. ADR-0019 (#69) states its input, output sections and exit codes. Not a milestone item: added ahead of M2, no milestone state change | Maintainer review of ADR-0019 (#69); `ae run` in M2; #67 invocation groups in `inspect` once they land |
