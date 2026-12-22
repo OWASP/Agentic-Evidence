@@ -82,6 +82,7 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 - [ ] `correlate/` graph from explicit fields only. Record linking (#67) is an early slice and can start now.
 - [ ] All v0.1 gap rules (ARCHITECTURE §6) with positive/negative tests.
 - [ ] Claim evaluators: authorization, influence, descriptor-identity, outcome.
+- [ ] Outcome test: a `tool.result` that reports success supports only "the tool reported success", not that the work was done or had an effect.
 - [ ] `s2-retrieval-poisoning` (3 variants), `s3-descriptor-modification` (3 variants), each with `expected.yaml`.
 - [ ] `ae analyze`.
 
@@ -91,11 +92,12 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 - [ ] `ae reconstruct`: text report of the execution path, evidence, gaps and claims, with supporting and contradicting records. Record content is printed as escaped text, the same rule SE-2 sets for the UI.
 - [ ] Deterministic bundle export + `ae verify` (recompute, revalidate, re-analyze).
 - [ ] Import hardening (SE-5) with zip-slip/zip-bomb tests.
+- [ ] Tamper tests that show the limit of an unsigned manifest: `ae verify` fails when a record is edited or removed, and passes when the attacker also rebuilds the manifest. The second result is documented, not hidden (EV-7, ADR-0009).
 - [ ] `GETTING_STARTED.md` with a 5-minute walkthrough of S2 `no-influence-link`.
 - [ ] Mapping doc: evidence fields ↔ OTel GenAI semantic conventions (ADR-0012, #82).
 - [ ] CycloneDX SBOM attached to release; tag `v0.1.0`.
 
-**Accept when:** golden bundles for all 8 variants committed and verified in CI; `ae reconstruct` prints a payload containing `<script>`, Markdown and terminal escape sequences as inert text (test); a new contributor can go from clone to viewing S2 gaps on the command line in under 10 minutes using only `GETTING_STARTED.md`.
+**Accept when:** golden bundles for all 8 variants committed and verified in CI; `ae reconstruct` prints a payload containing `<script>`, Markdown and terminal escape sequences as inert text (test); a new contributor can go from clone to viewing S2 gaps on the command line in under 10 minutes using only `GETTING_STARTED.md`; someone who didn't build the scenario can state, from the S2 bundle alone, which conclusions it supports and which it doesn't.
 
 ### M5 — Identity across a handoff (v0.2.0)
 - [ ] Settle OD-4 far enough to separate an agent's display name, its running instance and the credential's subject.
@@ -105,22 +107,27 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 
 **Accept when:** every S4 variant matches its `expected.yaml`; no shared-credential variant gives `supported` for "the specialist agent made this call".
 
-### M6 — Local MCP adapter (v0.2.0)
+### M6 — Session import and local MCP adapter (v0.2.0)
 - [ ] Decide OD-5: whether real ingestion is added, and what trust it gets.
+- [ ] One offline importer for recorded agent sessions, chosen after OD-1. Candidates: JFrog APE session logs and agent-strace trace schema v1. Imported records are `asserted`, including ones another tool's proxy captured.
+- [ ] Each source declares what it can't capture. A gap says whether the source could never have recorded the evidence, or should have and didn't.
 - [ ] Local MCP server, downstream API and recorder tap, driven by a scripted client. No live LLM.
 - [ ] Local issuer for synthetic test tokens.
+- [ ] Tests for a tap that is down, lost trace context, and sampled-out or dropped records. Each gives a gap; the adapter never falls back to self-reports without saying so.
 
-**Accept when:** the S4 variants give the same gaps and claim statuses over local MCP as in the simulator.
+**Accept when:** the S4 variants give the same gaps and claim statuses over local MCP as in the simulator; no imported record is `observed` or `verified`; with the tap down, no claim that needs it is `supported`.
 
 ### M7 — Other tool types (v0.3.0)
 - [ ] Adapters for in-process function tools, skills, direct HTTP APIs and provider-hosted tools.
 - [ ] Skill evidence: digest of the skill files at load. Loading a skill doesn't show that the agent followed it.
-- [ ] Coverage table: what each adapter can and can't observe.
+- [ ] Synthetic scenario S5: a coding agent's test command exits 0 but runs zero tests. "The tests passed" must not be `supported`.
+- [ ] Coverage table: what each adapter can and can't observe, generated from the declarations added in M6.
 
-**Accept when:** each adapter has a test showing that its main blind spot is reported as a gap.
+**Accept when:** each adapter has a test showing that its main blind spot is reported as a gap; every S5 variant matches its `expected.yaml`.
 
 ### M8 — API, UI and Docker Compose (v0.3.0)
-- [ ] Decide OD-2.
+- [ ] Decide OD-2. One option to weigh is a single offline HTML file per bundle, with no server.
+- [ ] Shareable export that leaves out retained content by default and previews what it would disclose.
 - [ ] FastAPI read-only API on 127.0.0.1.
 - [ ] Investigation UI: run list, timeline (collected_at / event_time toggle), event detail (escaped), correlation graph, gaps, claims with supporting/contradicting records.
 - [ ] `deploy/docker-compose.yaml` (app, UI, optional local OTel Collector).
@@ -133,6 +140,8 @@ Each needs its own issue or ADR:
 
 - OTLP and general log ingestion adapters beyond M6, where lossy mappings become gaps and ingested records default to `asserted` (OD-5).
 - Signing and attestation of records or bundles (OD-3).
+- Hardware attestation (TEE) as evidence about where a model or tool ran. It can support "this software stack was attested", not that its output is correct.
+- Research: check whether the evidence cited by an LLM trace evaluator exists and supports its verdict. Runs outside the analyzer, on synthetic data; an evaluator's verdict never sets a claim status (SE-3).
 - Scenarios that test the project's own claims: evidence tampering, dropped events, out-of-order events.
 - Further scenarios: delegation misuse beyond S4, memory poisoning, MCP tool rug-pull, authorization bypass.
 - A published findings report on which evidence was and wasn't sufficient, per scenario.
@@ -163,6 +172,7 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-21 | syedDS | Milestones refined after reviewing agent-strace, raven-1, TEE inference and trace-evidence articles (§2): reported success is not outcome (M3); tamper tests and outside-reader check (M4); session import, declared capture limits and no silent fallback (M6); S5 clean exit with zero tests (M7); shareable export (M8). TEE and LLM evaluators added as candidates only. No implementation change | Settle OD-6 (#32), #33 and OD-1; open the S5 scenario proposal |
 | 2026-12-21 | syedDS | Milestones replanned (§2): correlation contract and tool boundary added to M2; M4 is now the v0.1.0 release, with a command-line report; new M5 (handoff identity) and M6 (local MCP) for v0.2.0, M7 (other tool types) for v0.3.0; API, UI and Docker Compose moved to M8. §3 rewritten. No implementation change | Settle OD-6 (#32) and #33; open the correlation contract ADR and the S4 scenario proposal |
 | 2026-12-19 | syedDS | `schemas/evidence/v0.1/bundle-manifest.schema.json` (#37): `integrity` is the constant `sha256-manifest` (EV-7, ADR-0009); `scenario`, `variant` and `seed` are required (DT-1); `files` is exactly `claims.json`, `expected.json`, `gaps.json`, `records.jsonl` in path order (DT-3) with flat, traversal-safe names (SE-5) and bare lowercase SHA-256 hex; line breaks rejected in every pattern-checked string. Tests in `tests/schema/test_bundle_manifest_schema.py` with a valid fixture. `gap` and `claim` schemas still open, so M1 is not complete | Pydantic mirror of the manifest with parity tests (ADR-0003); bundle writer and `ae verify` checking the manifest against `SHA256SUMS` in M4 |
 | 2026-12-17 | syedDS, WadekarPrashant | `ae inspect` (#68): command, strict record loading and tests from #70 (syedDS) and #65 (YuvrajVerma09arch); this entry, the current-state lines above, the README status line, the CONTRIBUTING note on runnable commands, and the `--help` exit-code text. ADR-0019 (#69) states its input, output sections and exit codes. Not a milestone item: added ahead of M2, no milestone state change | Maintainer review of ADR-0019 (#69); `ae run` in M2; #67 invocation groups in `inspect` once they land |
