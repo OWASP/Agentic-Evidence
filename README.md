@@ -66,10 +66,18 @@ _Last reviewed: 2026-12-19._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-
 |---|---|---|
 | **M0** Repo hygiene and governance | Governance docs, issue forms, CI, secret scanning, Dependabot, doc-link test | Mostly done. Open: who can accept ADRs ([#32](https://github.com/OWASP/Agentic-Evidence/issues/32)), ADR acceptance, remaining repo settings |
 | **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `bundle-manifest` schema ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)). Open: `gap` schema ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38), in review in [#81](https://github.com/OWASP/Agentic-Evidence/pull/81)), `claim` schema, the `gap`, `claim` and `bundle-manifest` models, the schema versioning policy ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35)), per-claim status derivation ([#6](https://github.com/OWASP/Agentic-Evidence/issues/6)), schema and model parity fixes ([#62](https://github.com/OWASP/Agentic-Evidence/issues/62), [#63](https://github.com/OWASP/Agentic-Evidence/issues/63)), and the final canonical number format |
-| **M2** Deterministic core + S1 | Clock, IDs, stub agent, recorder, store, S1 | Not started. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) |
+| **M2** Deterministic core, correlation contract, S1 | Clock, IDs, stub agent, recorder, store, S1; a tool boundary interface with a mock tool, and explicit invocation linking across it | Not started. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) |
 | **M3** Correlation, gap rules, claims, S2/S3 | Gap rules, claim evaluators, S2 and S3 | Not started. One early slice, record linking, is open for contributors ([#67](https://github.com/OWASP/Agentic-Evidence/issues/67)) |
-| **M4** Bundle, API, UI | Evidence bundle, `verify`, read-only API, investigation UI | Not started. The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet |
-| **M5** v0.1.0 release | Docker Compose, getting-started walkthrough, OTel GenAI mapping, SBOM | Not started. The OTel GenAI mapping doc ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)) is in review in [#83](https://github.com/OWASP/Agentic-Evidence/pull/83) |
+| **M4** Reconstruct, bundle, v0.1.0 release | `ae reconstruct` report, evidence bundle, `verify`, getting-started walkthrough, OTel GenAI mapping, SBOM | Not started. The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet. The OTel GenAI mapping doc ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)) is in review in [#83](https://github.com/OWASP/Agentic-Evidence/pull/83) |
+
+**Planned after v0.1.0 (not started; each needs its own issue or ADR):**
+
+| Milestone | Release | Scope |
+|---|---|---|
+| **M5** Identity across a handoff | v0.2.0 | Synthetic scenario S4: two agents share one tool credential across a handoff. Handoff and credential evidence, agent identity model (OD-4), dispatch and effect evidence (ADR-0017) |
+| **M6** Session import and local MCP adapter | v0.2.0 | One offline importer for recorded agent sessions; the S4 variants over a real local MCP server and downstream API, with a scripted client and no live LLM (OD-5) |
+| **M7** Other tool types | v0.3.0 | Skills, in-process function tools, direct HTTP APIs, provider-hosted tools; synthetic scenario S5, a test command that exits cleanly but runs zero tests; a table of what each adapter can and can't observe |
+| **M8** API, UI, Docker Compose | v0.3.0 | Read-only API, investigation UI (OD-2), shareable export, local deployment |
 
 `ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its input, output, and exit codes are set out in ADR-0019 ([#69](https://github.com/OWASP/Agentic-Evidence/pull/69)), which is Proposed like every other ADR, so they may still change.
 
@@ -94,7 +102,7 @@ Research write-ups inform schema and scenario decisions. They are not decisions 
 
 Each scenario has **variants that change which evidence is emitted, not what the agent does**: the same execution, recorded differently, supports different conclusions. Scenarios are deterministic and use synthetic data. The project must not claim that an attack is detectable unless the implementation and tests support that claim.
 
-**After v0.1 (candidates, not committed):** authorization-to-outcome, decision vs. dispatch vs. effect ([#2](https://github.com/OWASP/Agentic-Evidence/issues/2), [#26](https://github.com/OWASP/Agentic-Evidence/issues/26)), authority withdrawn before an effect ([#21](https://github.com/OWASP/Agentic-Evidence/issues/21)), MCP tool definition changed after approval ([#20](https://github.com/OWASP/Agentic-Evidence/issues/20)), authorization outcomes beyond allow and deny ([#30](https://github.com/OWASP/Agentic-Evidence/issues/30)), and what an externally signed human approval can establish ([#74](https://github.com/OWASP/Agentic-Evidence/issues/74)). Each needs schema changes that are still under discussion.
+**After v0.1 (candidates, not committed):** identity and shared credentials across an agent handoff (M5), authorization-to-outcome, decision vs. dispatch vs. effect ([#2](https://github.com/OWASP/Agentic-Evidence/issues/2), [#26](https://github.com/OWASP/Agentic-Evidence/issues/26)), authority withdrawn before an effect ([#21](https://github.com/OWASP/Agentic-Evidence/issues/21)), MCP tool definition changed after approval ([#20](https://github.com/OWASP/Agentic-Evidence/issues/20)), authorization outcomes beyond allow and deny ([#30](https://github.com/OWASP/Agentic-Evidence/issues/30)), and what an externally signed human approval can establish ([#74](https://github.com/OWASP/Agentic-Evidence/issues/74)). Each needs schema changes that are still under discussion.
 
 ## How the project reasons about evidence
 
@@ -116,9 +124,11 @@ The first release is planned as a local reference application featuring:
 - A versioned JSON evidence schema.
 - OpenTelemetry for execution telemetry and correlation.
 - An evidence recorder and a local, append-only evidence store.
-- A security investigation interface with execution timelines, event details, evidence gaps, and claims.
+- A command-line investigation report with execution timelines, event details, evidence gaps, and claims.
 - Exportable evidence bundles with a SHA-256 manifest. These bundles are tamper-evident against accidental change only; they are not signed.
-- Automated tests, Docker Compose configuration, and contributor documentation.
+- Automated tests and contributor documentation.
+
+A read-only API, an investigation UI, and Docker Compose are planned after v0.1.0 (M8).
 
 ### Proposed Technology Stack
 
@@ -129,9 +139,9 @@ The first release is planned as a local reference application featuring:
 | Telemetry | OpenTelemetry as the correlation transport, not the evidence store | ADR-0002, ADR-0012 |
 | Command line | Typer, as `ae` | ADR-0014 |
 | Local storage | SQLite (append-only) plus deterministic zip bundles | ADR-0008 |
-| API | FastAPI, read-only, bound to loopback | ADR-0010 |
-| Investigation UI | Streamlit or a static bundle viewer | Open (OD-2) |
-| Local deployment | Docker Compose | M5 |
+| API | FastAPI, read-only, bound to loopback | ADR-0010; M8 |
+| Investigation UI | Streamlit or a static bundle viewer | Open (OD-2); M8 |
+| Local deployment | Docker Compose | M8 |
 | Testing | pytest, schema validation, golden-bundle tests | — |
 | Continuous integration | GitHub Actions (ruff, mypy, pytest, secret scanning) | In place |
 
