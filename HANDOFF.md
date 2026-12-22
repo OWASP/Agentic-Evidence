@@ -79,7 +79,10 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 **Accept when:** running S1 twice with the same seed yields byte-identical `records.jsonl`; a record with an invalid schema is rejected and counted; `runtime-only` records are all `asserted`; the two interleaved calls stay distinct by `invocation_id` alone.
 
 ### M3 — Correlation, gap rules, claims, S2, S3
-- [ ] `correlate/` graph from explicit fields only. Record linking (#67) is an early slice and can start now.
+- [ ] `correlate/` graph from explicit fields only. The early #67 slice now links parent
+  spans, groups invocation records, preserves asserted `caused_by` edges, and reports
+  unresolved references. Missing IDs remain ungrouped and reused IDs remain visible in
+  their group for later gap rules. Descriptor and identity links remain deferred.
 - [ ] All v0.1 gap rules (ARCHITECTURE §6) with positive/negative tests.
 - [ ] Claim evaluators: authorization, influence, descriptor-identity, outcome.
 - [ ] Outcome test: a `tool.result` that reports success supports only "the tool reported success", not that the work was done or had an effect.
@@ -172,6 +175,7 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-22 | Mahnoor-Zaffar, Codex | Early M3 correlation slice (#67): added a pure, immutable `link_records` result built only from `trace.parent_span_id`, `correlation.invocation_id`, and `correlation.caused_by`; repeated record IDs and mixed runs fail clearly; missing targets are reported without discarding emitter-controlled links. Tests cover all 19 examples, cycles, self-references, shared spans, missing targets, time proximity, input order, immutable indexes, missing and reused invocation IDs, and two interleaved calls with identical arguments. No schema, Gap, Claim, descriptor, identity, `data.flow`, or `verified_against` behavior changed. | Review the focused #67 implementation PR; the M2 correlation contract ADR defines when missing or reused invocation IDs become Gaps. Descriptor links wait for the ADR-0016 schema change and identity links wait for a defined contract. |
 | 2026-12-21 | syedDS | Milestones refined after reviewing agent-strace, raven-1, TEE inference and trace-evidence articles (§2): reported success is not outcome (M3); tamper tests and outside-reader check (M4); session import, declared capture limits and no silent fallback (M6); S5 clean exit with zero tests (M7); shareable export (M8). TEE and LLM evaluators added as candidates only. No implementation change | Settle OD-6 (#32), #33 and OD-1; open the S5 scenario proposal |
 | 2026-12-21 | syedDS | Milestones replanned (§2): correlation contract and tool boundary added to M2; M4 is now the v0.1.0 release, with a command-line report; new M5 (handoff identity) and M6 (local MCP) for v0.2.0, M7 (other tool types) for v0.3.0; API, UI and Docker Compose moved to M8. §3 rewritten. No implementation change | Settle OD-6 (#32) and #33; open the correlation contract ADR and the S4 scenario proposal |
 | 2026-12-19 | syedDS | `schemas/evidence/v0.1/bundle-manifest.schema.json` (#37): `integrity` is the constant `sha256-manifest` (EV-7, ADR-0009); `scenario`, `variant` and `seed` are required (DT-1); `files` is exactly `claims.json`, `expected.json`, `gaps.json`, `records.jsonl` in path order (DT-3) with flat, traversal-safe names (SE-5) and bare lowercase SHA-256 hex; line breaks rejected in every pattern-checked string. Tests in `tests/schema/test_bundle_manifest_schema.py` with a valid fixture. `gap` and `claim` schemas still open, so M1 is not complete | Pydantic mirror of the manifest with parity tests (ADR-0003); bundle writer and `ae verify` checking the manifest against `SHA256SUMS` in M4 |
