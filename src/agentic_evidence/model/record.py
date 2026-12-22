@@ -47,8 +47,8 @@ Digest = Annotated[str, Field(pattern=_DIGEST, max_length=71)]
 # value as a real datetime. ``format: date-time`` alone is not enforced by
 # default in either place, so the pattern is the enforcement.
 _RFC3339_UTC = re.compile(
-    r"\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])"
-    r"T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?Z"
+    r"[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"
+    r"T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?Z"
 )
 
 
