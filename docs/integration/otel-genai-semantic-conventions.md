@@ -6,7 +6,7 @@
 
 **Pinned sources:**
 
-- [`open-telemetry/semantic-conventions-genai`](https://github.com/open-telemetry/semantic-conventions-genai) `main` at `6af16dc` (2026-12-19): `model/gen-ai/registry.yaml`, `model/gen-ai/spans.yaml`, `model/gen-ai/common.yaml`, `model/mcp/spans.yaml`. The latest release is `v0.1.0` (`d0e74ba`). The rows in #34 used `45c88dc`; since then `gen_ai.tool.call.result` became an object with `value` and `parts` (upstream #676), and each content attribute marked `unbounded_size` gained a `*_ref` sibling that holds a URI to externally stored content (upstream #704).
+- [`open-telemetry/semantic-conventions-genai`](https://github.com/open-telemetry/semantic-conventions-genai) `main` at `6af16dc` (2026-12-19): `model/gen-ai/registry.yaml`, `model/gen-ai/spans.yaml`, `model/gen-ai/common.yaml`, `model/mcp/spans.yaml`. The latest release is `v0.1.0` (`d0e74ba`). This page pins `main` because the object form of `gen_ai.tool.call.result` (upstream #676) and the full set of `*_ref` attributes (upstream #704) were added after that release. The rows in #34 used `45c88dc`; since then `gen_ai.tool.call.result` became an object with `value` and `parts` (upstream #676), and each content attribute marked `unbounded_size` gained a `*_ref` sibling that holds a URI to externally stored content (upstream #704).
 - This repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) §3 to §6 and §10, and ADR-0002, ADR-0011, ADR-0012, ADR-0015, ADR-0016 and ADR-0017.
 
 **Provisional on the evidence side:** `descriptor_digest` (ADR-0016), `side_effect` (HANDOFF Q5) and `caused_by` (#23) are still changing. Rows that name them may change with those decisions.
@@ -40,7 +40,7 @@ Source span: `gen_ai.execute_tool` (span kind `internal`, emitted by the agent s
 
 | Evidence field | OTel source | Rule |
 |---|---|---|
-| `invocation_id` | `gen_ai.tool.call.id`; `jsonrpc.request.id` on MCP spans | Narrower. `gen_ai.tool.call.id` is "supplied by the model or provider" and is conditionally required only when one was supplied. `jsonrpc.request.id` is minted by the client and unique only within a session. Correlation only (rule 4). When absent, no `invocation_id`; do not use the span id instead. |
+| `invocation_id` | None directly. It is minted by the caller and carried in MCP `params._meta` (M2 correlation contract). | `gen_ai.tool.call.id` and `jsonrpc.request.id` are correlation hints only (rule 4) and never replace `invocation_id`. When it's absent, the gap fires. |
 | `tool_name` | `gen_ai.tool.name` | Same meaning. |
 | `descriptor_digest` (provisional) | None | `gen_ai.tool.definitions` and `gen_ai.tool.description` are what was offered to the model, not the descriptor as received, so they are not hashed under `agentic-evidence/1` (ADR-0016 clause 7). `G-DESC-001` fires. |
 | `args_digest` | Digest of `gen_ai.tool.call.arguments` (`opt_in`) | Rule 5. Not from `gen_ai.tool.call.arguments_ref`. |
@@ -52,7 +52,7 @@ Source span: the same `gen_ai.execute_tool` or `mcp.client` span.
 
 | Evidence field | OTel source | Rule |
 |---|---|---|
-| `invocation_id` | As for `tool.invocation` | Same span, so the join is by construction, not evidence. |
+| `invocation_id` | As for `tool.invocation` | None directly. The shared span is a correlation hint only. |
 | `status` | `error.type` (conditionally required "If the tool call failed or its result object indicates an error"); `rpc.status_code` on MCP spans | Narrower. Map a set `error.type` or `rpc.status_code` to an error status. An unset value is not a success record; leave `status` empty. On `gen_ai.execute_tool` this is the agent's report of the result, not the tool's. |
 | `output_digest` | Digest of `gen_ai.tool.call.result` (`opt_in`) | Rule 5. Object with `value` and `parts` since upstream #676. Not from `gen_ai.tool.call.result_ref`. |
 
@@ -99,7 +99,7 @@ All provisional. These names come from open PR `open-telemetry/semantic-conventi
 | `authz.decision` `policy_id` (provisional) | `gen_ai.authorization.policy.id` | Same meaning. |
 | `authz.decision` `policy_digest` | None | `gen_ai.authorization.policy.version` is a version label, not a digest of the policy. |
 | `authz.decision` `subject` | None | `gen_ai.authorization.decider.type` and `gen_ai.authorization.decider.reference` describe who decided, not who the decision was about. |
-| `authz.decision` `invocation_id` (provisional) | `gen_ai.tool.call.id` on the event | As for `tool.invocation` (rule 4). |
+| `authz.decision` `invocation_id` (provisional) | None directly | As for `tool.invocation`. `gen_ai.tool.call.id` on the event is a correlation hint only (rule 4). |
 | No v0.1 field | `gen_ai.authorization.decision.id` on the event and on the `gen_ai.execute_tool` span | A join key between a decision and the dispatches that relied on it. Correlation only (rules 2 and 4): a matching id does not show that a changed request was still covered. |
 
 ## Not mapped
