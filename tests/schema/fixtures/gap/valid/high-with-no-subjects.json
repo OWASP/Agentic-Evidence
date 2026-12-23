@@ -1,0 +1,10 @@
+{
+  "blocks_conclusion": "descriptor is the expected version",
+  "gap_id": "gap_fx_0002",
+  "missing": "reference.pin for tool files.write",
+  "rule_id": "G-DESC-003",
+  "run_id": "run_fx_0001",
+  "schema_version": "0.1.0",
+  "severity": "high",
+  "subject_record_ids": []
+}
