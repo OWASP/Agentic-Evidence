@@ -25,6 +25,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0017 | Dispatch and independent effect evidence | Proposed |
 | ADR-0018 | Evaluated claims are declared by the scenario, not by the oracle | Proposed |
 | ADR-0019 | `ae inspect`: input, output sections and exit codes | Proposed |
+| ADR-0021 | Host tool approvals: `tool.approval` and `approval_id` on `tool.invocation` | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -477,6 +478,68 @@ Credit: the initial ADR draft is by @ravigohel142996 (posted on #2, written befo
 9. Validate with `record.schema.json` and `jsonschema` at run time (rejected for now: `jsonschema` is a dev dependency, and the parity tests keep the models and the schema in step, ADR-0003).
 10. Order the Timeline by `event_time` (rejected: it is reported by the component and `asserted`; #68 asks for `collected_at`, the recorder's clock).
 11. Make `inspect` part of `ae verify` (rejected: `verify` re-runs analysis on a bundle in M4, and `inspect` needs neither).
+
+## ADR-0021 — Host tool approvals: `tool.approval` and `approval_id` on `tool.invocation`
+
+**Target:** v0.2. The v0.1 record kinds, S1–S3, and their expected outcomes are unchanged.
+
+**Context.** v0.1 cannot tell R1 from R2 in #20 ("approved A, invoked B" vs "approved B, invoked B"): no record represents a user approval of a tool definition (#7 §3.4). Both records would be `asserted`, and under ADR-0015 clause 1 their `collected_at` does not order them, so the invocation has to name its approval. ADR-0015 Consequences already place a host approval in its own record (#7 Option A). Scope agreed on #76.
+
+**Decision.**
+
+1. **New kind `tool.approval`.** Required: `correlation.approval_id`, `payload.tool_name`, `payload.decision` (`approved | denied`), `payload.scope` (`once | session | workspace | persistent`). Optional: `payload.descriptor_digest` (ADR-0016 object). `denied` records an explicit refusal at a prompt; a dismissed, expired or unanswered prompt produces no record. Each prompt outcome has its own `approval_id`.
+2. **On `tool.invocation` (`self-report` rows only):** optional `correlation.approval_id` and `payload.descriptor_digest_basis` (`client_held | server_reported`).
+3. **Join.** An invocation is joined to an approval only by `approval_id`, resolved within the bundle under analysis, as `original_invocation_id` is in ADR-0017 clause 2; never by time, tool name or `descriptor_digest`. The approval's `descriptor_digest` and the invocation's `descriptor_digest_basis` are in `payload`, not in `correlation` as sketched in #76, so ARCHITECTURE §5 rule 4 does not join on them. An `approval_id` that does not resolve shows that the approval is not in this bundle, not that none was granted. References to earlier bundles follow ADR-0017 open point (f).
+4. **Emitter.** `source.component` (the `sourceComponent` enum) gains `host`, the component that shows the prompt and records the answer. `tool.approval` is accepted only on a `self-report` row from `host`; its ingest-point binding is set under #33. `agent-runtime` is not used: a user's answer would then read as the agent's own decision (#7 §4). Trust is `asserted` either way; the value changes attribution only.
+5. **Claim "approved-definition match"**, evaluated per subject key `invocation:<invocation_id>` (ADR-0018 clause 3): the definition the client held at invocation is the one in the approval the invocation names by `approval_id`. Carrying elements (ADR-0015 clause 4 (a)): the invocation (`descriptor_digest`, `descriptor_digest_basis`, `approval_id`) and the `tool.approval` it names (`descriptor_digest`, `decision`). The selector does not condition on `decision` (a choice clause 4 (b) allows); the claim evaluation reads it. Comparability, set by this claim definition (ADR-0015 clause 5): the named approval is comparable only if its `decision` is `approved`, and the invocation's digest only if its basis is `client_held`; comparable digests are then compared under ADR-0016, unchanged (equal `profile` and `profile_revision`). An element that is not comparable cannot make the claim `contradicted`. Context only: any approval the invocation does not name, `authz.decision`, `tool.result`.
+6. **Denial followed by an invocation.** A `denied` approval is not comparable, so an invocation whose `approval_id` resolves only to `denied` records leaves the claim `insufficient_evidence` with G-APPR-003, whatever the digests; it is never `contradicted` (a gap alone would not rule that out). This mirrors ADR-0017 clause 2, where an attempt record never makes a refusal `contradicted`. A `denied` `tool.approval` is not an `authz.decision`: it fills no element of ADR-0017's "the refusal was bypassed" or "the refusal blocked the send" claims, and `decision_ref` cannot name it in v0.2 (open point (b) below).
+7. **Ceiling.** The approval element exists only on a `self-report` row, so the claim is at most `supported_by_assertion_only` (ADR-0015 clause 5). No status rule is added. `contradicted` means only that comparable digests disagree: the invocation's and that of an approval it names, or those of two approvals sharing that `approval_id`; it does not show that the client skipped a re-approval.
+8. **Gaps.** IDs are illustrative; each fires only on an evaluated claim (ADR-0017 clause 6) and gets its own gap-rule proposal after this ADR is merged.
+
+   | Rule | Fires when | Blocks conclusion |
+   |---|---|---|
+   | G-APPR-001 | invocation names no approval | "approved-definition match" |
+   | G-APPR-002 | `approval_id` does not resolve in this bundle (named "`approval_id` names no approval record" in #20 and #76) | "approved-definition match" |
+   | G-APPR-003 | invocation names a denied approval | "approved-definition match" |
+   | G-APPR-004 | approval without a descriptor digest | "approved-definition match" |
+   | G-APPR-005 | approval and invocation digests not comparable (profile or basis) | "approved-definition match" |
+
+   An invocation without `descriptor_digest` is a missing element: the claim is `insufficient_evidence`, and G-DESC-001, unchanged, records it.
+
+**Acceptance criteria.** Before `Accepted`, these cases are fixed with exact statuses and gaps; files land with the v0.2 schema after v0.1.0. Evaluated call `inv_2`; equal `profile` and `profile_revision`, basis `client_held`. The Gap column lists only G-APPR rules for this claim.
+
+| ID | Case | Records | Gap | Claim |
+|---|---|---|---|---|
+| V1 | R1 | `appr_A` approved (A); `inv_2` (B) names `appr_A` | — | `contradicted` |
+| V2 | R2 | `appr_B` approved (B); `inv_2` (B) names `appr_B`; same with `collected_at` permuted | — | `supported_by_assertion_only` |
+| V3 | denial | `appr_B` denied (B); `inv_2` (B) names `appr_B` | G-APPR-003 | `insufficient_evidence` |
+| V4 | denial, other digest | `appr_X` denied (A); `inv_2` (B) names `appr_X` | G-APPR-003 | `insufficient_evidence`, not `contradicted` |
+| V5 | current bundle only (@rmsxodxod-droid) | `inv_2` names `appr_W`; no `tool.approval` with that ID in the bundle | G-APPR-002 | `insufficient_evidence` |
+| V6 | earlier record supplied (@rmsxodxod-droid) | as V5; `appr_W` exists only in an earlier bundle | G-APPR-002 (until open point (a) is settled) | `insufficient_evidence` |
+| V7 | no join by time | `inv_2` names no approval; `appr_B` approved (B) just before | G-APPR-001 | `insufficient_evidence` |
+| V8 | no join by digest | V1 plus an unnamed `appr_B` approved (B) | — | `contradicted` |
+
+For V6, if open point (a) allows the link, the ID identifies the earlier `tool.approval`, an ID match alone does not show that the approved and invoked definitions match, and the claim is at most `supported_by_assertion_only`; that resolution adds its own case. The other #20 variants keep their statuses in #20, all `insufficient_evidence`: `approval-without-digest` → G-APPR-004, `no-approval-record` → G-APPR-001, `name-only` → G-DESC-001, profiles differ → G-APPR-005. A `server_reported` basis, not covered in #20, also gives G-APPR-005 and `insufficient_evidence`.
+
+**Consequences.** Additive: one kind, one `sourceComponent` value, two optional invocation fields. `decision` was left out of the proposal in #76 and was added after review; the emitter, left open in #76, is `host`. The absence of a `tool.approval` record shows nothing about whether a prompt was shown, refused or skipped; an approval granted by policy without a prompt, or an elicitation reply, is not a `tool.approval`. `scope` is recorded, not evaluated. Records sharing an `approval_id` break clause 1; until #46, `approved` records among them with comparable, differing digests are a conflict under the ADR-0015 clause 5 interim rule. A `denied` record among them adds G-APPR-003 but is not comparable, so it neither creates nor removes that conflict. An emitter can avoid `contradicted` by reporting `server_reported`, as with `profile` under ADR-0016; G-APPR-005 keeps it visible. Whether reply text can be approval evidence is #84's question (with PR #91); such text is not a `tool.approval`. `descriptor_digest` lands after ADR-0016 is applied to the schema; ARCHITECTURE §3.2, §5 (an `approval_id` edge) and §6, the glossary and the ADR-0015 allowlist are updated with the schema PR. Proposed; acceptance waits on #33 (ingest-point binding for `host`) and OD-6 (#32).
+
+**Alternatives.**
+1. Approval fields on `authz.decision` (#7 Option B; rejected under ADR-0015 clause 2 and Consequences).
+2. Join by time (rejected: ADR-0015 clause 1).
+3. Join by digest, extending ARCHITECTURE §5 rule 4 (rejected: it would pick approvals by the value the claim compares, against ADR-0015 clause 4 (b)).
+4. `agent-runtime` as emitter (rejected: #7 §4).
+5. No `decision` field (rejected: a denied prompt becomes indistinguishable from no prompt).
+
+**Open points for review (to settle before Accepted).**
+- (a) **Earlier bundles:** follow ADR-0017 open point (f).
+- (b) **`decision_ref`:** whether ADR-0017's `decision_ref` may name a `tool.approval`.
+- (c) **Emitter of `approval_id`:** whether `approval_id` on `tool.invocation` is accepted only from `host`.
+- (d) **Server-wide approvals** without a per-definition digest.
+- (e) **Basis on the approval:** whether `descriptor_digest_basis` also belongs on `tool.approval` (#76).
+
+Out of scope: approver identity, signatures (#74, OD-3), and approval validity, such as expiry and revocation (raised by @jacob-git on #20).
+
+Credit: the four review points are by @syedDS; the two within-bundle examples, cases V5 and V6, are by @rmsxodxod-droid (#76).
 
 ---
 
