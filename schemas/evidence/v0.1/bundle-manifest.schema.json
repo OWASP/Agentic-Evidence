@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1.0:bundle-manifest",
+  "title": "Evidence bundle manifest, schema v0.1.0",
+  "description": "manifest.json of an evidence bundle (ARCHITECTURE section 8). It is written by the bundle writer, not by any emitter, and adds nothing to the trust of any record. It names the scenario, variant and seed that produced the bundle so the run can be reproduced (DT-1), and lists the SHA-256 digest of every other file in the bundle except SHA256SUMS and manifest.json itself. Integrity in v0.1 is a SHA-256 manifest only (EV-7, ADR-0009): it detects accidental change, and nothing more. Anyone who can edit the bundle can also rewrite the digests here and in SHA256SUMS, so a bundle that matches its manifest is not signed, not tamper-proof, and not proof that its records are true or complete.",
+  "$defs": {
+    "noLineBreak": {
+      "description": "A pattern ending in $ also matches before a trailing newline in some regex engines, so line breaks are rejected separately.",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "bundlePath": {
+      "description": "A flat file name inside the bundle. No directory separators, no absolute paths, no leading dot (so neither '.' nor '..' nor a hidden file), checked before any file is extracted (SE-5).",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "maxLength": 255,
+      "allOf": [
+        {
+          "$ref": "#/$defs/noLineBreak"
+        }
+      ]
+    },
+    "sha256Hex": {
+      "description": "Lowercase hexadecimal SHA-256 of the file's bytes, as written in SHA256SUMS.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
+    },
+    "fileEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/bundlePath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256Hex"
+        }
+      }
+    },
+    "versionString": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]*$",
+      "maxLength": 64,
+      "allOf": [
+        {
+          "$ref": "#/$defs/noLineBreak"
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "scenario",
+    "variant",
+    "seed",
+    "tool_versions",
+    "integrity",
+    "files"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "run_id": {
+      "description": "The run_id of every record in records.jsonl. It also names the bundle file (bundle-<run_id>.zip), so it is limited to characters that are safe in a file name.",
+      "type": "string",
+      "pattern": "^run_[A-Za-z0-9_-]+$",
+      "maxLength": 128,
+      "allOf": [
+        {
+          "$ref": "#/$defs/noLineBreak"
+        }
+      ]
+    },
+    "scenario": {
+      "description": "Scenario identifier, for example s2-retrieval-poisoning (ARCHITECTURE section 7).",
+      "type": "string",
+      "pattern": "^s[0-9]+-[a-z0-9-]+$",
+      "maxLength": 128,
+      "allOf": [
+        {
+          "$ref": "#/$defs/noLineBreak"
+        }
+      ]
+    },
+    "variant": {
+      "description": "Variant of the scenario, for example no-influence-link.",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "maxLength": 128,
+      "allOf": [
+        {
+          "$ref": "#/$defs/noLineBreak"
+        }
+      ]
+    },
+    "seed": {
+      "description": "Integer seed the run used (DT-1). As in record.schema.json, a JSON number with a zero fractional part (for example 1.0) is an integer to JSON Schema; fractional numbers, strings and booleans are rejected.",
+      "type": "integer"
+    },
+    "tool_versions": {
+      "description": "Versions of the software that wrote the bundle.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agentic_evidence",
+        "python"
+      ],
+      "properties": {
+        "agentic_evidence": {
+          "$ref": "#/$defs/versionString"
+        },
+        "python": {
+          "$ref": "#/$defs/versionString"
+        }
+      }
+    },
+    "integrity": {
+      "description": "The only integrity mechanism v0.1 supports (EV-7, ADR-0009). No other value is allowed, so no manifest can describe its bundle as signed. Signing is deferred (OD-3); another value needs a schema change.",
+      "const": "sha256-manifest"
+    },
+    "files": {
+      "description": "Every file of the v0.1 bundle layout except SHA256SUMS and manifest.json, exactly once each, sorted by path (DT-3). manifest.json cannot list its own digest; SHA256SUMS covers it. ae verify checks that these digests agree with SHA256SUMS and with the files.",
+      "type": "array",
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/fileEntry",
+          "properties": {
+            "path": {
+              "const": "claims.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/fileEntry",
+          "properties": {
+            "path": {
+              "const": "expected.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/fileEntry",
+          "properties": {
+            "path": {
+              "const": "gaps.json"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/fileEntry",
+          "properties": {
+            "path": {
+              "const": "records.jsonl"
+            }
+          }
+        }
+      ],
+      "items": false
+    }
+  }
+}

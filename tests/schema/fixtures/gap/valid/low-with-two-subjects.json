@@ -1,0 +1,13 @@
+{
+  "blocks_conclusion": "ordering by event_time",
+  "gap_id": "gap_fx_0003",
+  "missing": "event_time within tolerance of collected_at",
+  "rule_id": "G-TIME-001",
+  "run_id": "run_fx_0001",
+  "schema_version": "0.1.0",
+  "severity": "low",
+  "subject_record_ids": [
+    "rec_fx_0002",
+    "rec_fx_0003"
+  ]
+}

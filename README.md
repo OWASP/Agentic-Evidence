@@ -8,7 +8,7 @@ Agent observability can show that an event was logged. A security investigation 
 
 Agentic Evidence focuses on **evidence sufficiency, execution reconstruction, and security investigation**. It complements agent security taxonomies and testing projects rather than duplicating them.
 
-> **Project status:** Incubation. The v0.1 record schema and a first read-only command, `ae inspect`, exist today. There is no recorder, scenario runner, gap rule, or claim evaluator yet, so the project can show what a set of records contains, but not yet which conclusions they support. Everything else described here is the intended MVP, documented as **Proposed** decisions that may change. See [Current status](#current-status).
+> **Project status:** Incubation. The v0.1 record schema, the v0.1 gap schema, the v0.1 bundle manifest schema, and a first read-only command, `ae inspect`, exist today. There is no recorder, scenario runner, gap rule, or claim evaluator yet, so the project can show what a set of records contains, but not yet which conclusions they support. Everything else described here is the intended MVP, documented as **Proposed** decisions that may change. See [Current status](#current-status).
 
 ## Goals
 
@@ -51,7 +51,7 @@ Not evaluated
 |---|---|
 | 0 | Every record was accepted and the report lists no problems |
 | 1 | The report lists problems, such as a rejected record or a digest mismatch |
-| 2 | The input can't be used, so there is no report |
+| 2 | The input can't be used (for example, the path is missing, holds no records, or mixes records from more than one run), so there is no report |
 
 **What it can't tell you:**
 
@@ -60,20 +60,28 @@ Not evaluated
 
 ## Current status
 
-_Last reviewed: 2026-12-16._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-PR record of project state.
+_Last reviewed: 2026-12-21._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-PR record of project state.
 
 | Milestone | Scope | Status |
 |---|---|---|
 | **M0** Repo hygiene and governance | Governance docs, issue forms, CI, secret scanning, Dependabot, doc-link test | Mostly done. Open: who can accept ADRs ([#32](https://github.com/OWASP/Agentic-Evidence/issues/32)), ADR acceptance, remaining repo settings |
-| **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests. Open: `gap` ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38)), `claim` and `bundle-manifest` ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)) schemas, and the final canonical number format |
-| **M2** Deterministic core + S1 | Clock, IDs, stub agent, recorder, store, S1 | Not started. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) |
+| **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `gap` schema ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38)), `bundle-manifest` schema ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)). Open: `claim` schema, the `gap`, `claim` and `bundle-manifest` models, the schema versioning policy ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35)), per-claim status derivation ([#6](https://github.com/OWASP/Agentic-Evidence/issues/6)), schema and model parity fixes ([#62](https://github.com/OWASP/Agentic-Evidence/issues/62), [#63](https://github.com/OWASP/Agentic-Evidence/issues/63)), and the final canonical number format |
+| **M2** Deterministic core, correlation contract, S1 | Clock, IDs, stub agent, recorder, store, S1; a tool boundary interface with a mock tool, and explicit invocation linking across it | Not started. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) |
 | **M3** Correlation, gap rules, claims, S2/S3 | Gap rules, claim evaluators, S2 and S3 | Not started. One early slice, record linking, is open for contributors ([#67](https://github.com/OWASP/Agentic-Evidence/issues/67)) |
-| **M4** Bundle, API, UI | Evidence bundle, `verify`, read-only API, investigation UI | Not started |
-| **M5** v0.1.0 release | Docker Compose, getting-started walkthrough, SBOM | Not started |
+| **M4** Reconstruct, bundle, v0.1.0 release | `ae reconstruct` report, evidence bundle, `verify`, getting-started walkthrough, OTel GenAI mapping, SBOM | Not started. The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet. The OTel GenAI mapping doc ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)) is in review in [#83](https://github.com/OWASP/Agentic-Evidence/pull/83) |
 
-`ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its ADR is still under review in [#69](https://github.com/OWASP/Agentic-Evidence/pull/69), so its input, output, and exit codes may change.
+**Planned after v0.1.0 (not started; each needs its own issue or ADR):**
 
-All architecture decisions in [DECISIONS.md](DECISIONS.md) are currently **Proposed**; none is accepted yet. The record schema doesn't yet apply ADR-0015 and ADR-0016; the [schema README](schemas/evidence/v0.1/README.md#known-differences-from-the-proposed-adrs) lists the differences.
+| Milestone | Release | Scope |
+|---|---|---|
+| **M5** Identity across a handoff | v0.2.0 | Synthetic scenario S4: two agents share one tool credential across a handoff. Handoff and credential evidence, agent identity model (OD-4), dispatch and effect evidence (ADR-0017) |
+| **M6** Session import and local MCP adapter | v0.2.0 | One offline importer for recorded agent sessions; the S4 variants over a real local MCP server and downstream API, with a scripted client and no live LLM (OD-5) |
+| **M7** Other tool types | v0.3.0 | Skills, in-process function tools, direct HTTP APIs, provider-hosted tools; synthetic scenario S5, a test command that exits cleanly but runs zero tests; a table of what each adapter can and can't observe |
+| **M8** API, UI, Docker Compose | v0.3.0 | Read-only API, investigation UI (OD-2), shareable export, local deployment |
+
+`ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its input, output, and exit codes are set out in ADR-0019 ([#69](https://github.com/OWASP/Agentic-Evidence/pull/69)), which is Proposed like every other ADR, so they may still change.
+
+All architecture decisions in [DECISIONS.md](DECISIONS.md) (ADR-0001 to ADR-0019) are currently **Proposed**; none is accepted yet. ADR-0020 is in review in [#79](https://github.com/OWASP/Agentic-Evidence/pull/79). The record schema doesn't yet apply ADR-0015 and ADR-0016; the [schema README](schemas/evidence/v0.1/README.md#known-differences-from-the-proposed-adrs) lists the differences.
 
 **Research published so far** ([docs/research/](docs/research/README.md)):
 
@@ -82,8 +90,9 @@ All architecture decisions in [DECISIONS.md](DECISIONS.md) are currently **Propo
 - Influence evidence classes for `caused_by`, `data.flow`, and S2.
 - Mapping of OWASP Agent Control Standard (ACS) decisions to evidence records.
 - Attempt, arrival and action at a boundary, one worked example from an agent study.
+- Identity and request linkage in agent handoffs: who actually replied.
 
-Research write-ups inform schema and scenario decisions. They are not decisions or implemented capabilities.
+Research write-ups inform schema and scenario decisions. They are not decisions or implemented capabilities. More are in review as pull requests ([#54](https://github.com/OWASP/Agentic-Evidence/pull/54), [#80](https://github.com/OWASP/Agentic-Evidence/pull/80), [#86](https://github.com/OWASP/Agentic-Evidence/pull/86)) and are not part of the project until merged.
 
 ## Initial Scenarios (v0.1)
 
@@ -93,7 +102,7 @@ Research write-ups inform schema and scenario decisions. They are not decisions 
 
 Each scenario has **variants that change which evidence is emitted, not what the agent does**: the same execution, recorded differently, supports different conclusions. Scenarios are deterministic and use synthetic data. The project must not claim that an attack is detectable unless the implementation and tests support that claim.
 
-**After v0.1 (candidates, not committed):** authorization-to-outcome (decision vs. dispatch vs. effect), authority changing before an effect, and MCP tool rug-pull. Each is tracked in its own issue and needs schema changes that are still under discussion.
+**After v0.1 (candidates, not committed):** identity and shared credentials across an agent handoff (M5), authorization-to-outcome, decision vs. dispatch vs. effect ([#2](https://github.com/OWASP/Agentic-Evidence/issues/2), [#26](https://github.com/OWASP/Agentic-Evidence/issues/26)), authority withdrawn before an effect ([#21](https://github.com/OWASP/Agentic-Evidence/issues/21)), MCP tool definition changed after approval ([#20](https://github.com/OWASP/Agentic-Evidence/issues/20)), authorization outcomes beyond allow and deny ([#30](https://github.com/OWASP/Agentic-Evidence/issues/30)), and what an externally signed human approval can establish ([#74](https://github.com/OWASP/Agentic-Evidence/issues/74)). Each needs schema changes that are still under discussion.
 
 ## How the project reasons about evidence
 
@@ -115,9 +124,11 @@ The first release is planned as a local reference application featuring:
 - A versioned JSON evidence schema.
 - OpenTelemetry for execution telemetry and correlation.
 - An evidence recorder and a local, append-only evidence store.
-- A security investigation interface with execution timelines, event details, evidence gaps, and claims.
+- A command-line investigation report with execution timelines, event details, evidence gaps, and claims.
 - Exportable evidence bundles with a SHA-256 manifest. These bundles are tamper-evident against accidental change only; they are not signed.
-- Automated tests, Docker Compose configuration, and contributor documentation.
+- Automated tests and contributor documentation.
+
+A read-only API, an investigation UI, and Docker Compose are planned after v0.1.0 (M8).
 
 ### Proposed Technology Stack
 
@@ -128,9 +139,9 @@ The first release is planned as a local reference application featuring:
 | Telemetry | OpenTelemetry as the correlation transport, not the evidence store | ADR-0002, ADR-0012 |
 | Command line | Typer, as `ae` | ADR-0014 |
 | Local storage | SQLite (append-only) plus deterministic zip bundles | ADR-0008 |
-| API | FastAPI, read-only, bound to loopback | ADR-0010 |
-| Investigation UI | Streamlit or a static bundle viewer | Open (OD-2) |
-| Local deployment | Docker Compose | M5 |
+| API | FastAPI, read-only, bound to loopback | ADR-0010; M8 |
+| Investigation UI | Streamlit or a static bundle viewer | Open (OD-2); M8 |
+| Local deployment | Docker Compose | M8 |
 | Testing | pytest, schema validation, golden-bundle tests | — |
 | Continuous integration | GitHub Actions (ruff, mypy, pytest, secret scanning) | In place |
 
@@ -165,7 +176,7 @@ This is the intended end-to-end workflow. Today, only part of step 5 works: `ae 
 - [Contributing](CONTRIBUTING.md): Contribution tracks, checks, and the definition of done.
 - [Handoff](HANDOFF.md): Current state, milestones with acceptance criteria, and open questions.
 - [Architecture](ARCHITECTURE.md): Components, record model, trust model, correlation, gap rules, and scenarios.
-- [Evidence schema v0.1](schemas/evidence/v0.1/README.md): The record schema and its [example records](schemas/evidence/v0.1/examples/README.md).
+- [Evidence schema v0.1](schemas/evidence/v0.1/README.md): The record and bundle manifest schemas, and the [example records](schemas/evidence/v0.1/examples/README.md).
 - [Constraints](CONSTRAINTS.md): The MUST/SHOULD rules for scope, determinism, evidence, and security.
 - [Decisions](DECISIONS.md): Architecture decision records and their status.
 - [Research](docs/research/README.md): Research write-ups and the issues they inform.
@@ -195,6 +206,8 @@ Contributions are welcome in the following areas:
 - Research write-ups that map external standards, tools, or studies onto the evidence model.
 - Investigation interface improvements.
 - Automated testing and documentation.
+
+If you find this problem space important, please consider giving the repository a ⭐ GitHub star.
 
 Before starting substantial work:
 

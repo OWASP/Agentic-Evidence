@@ -22,7 +22,7 @@ Contributions are judged by whether they make that answer more accurate, never b
 
 You don't need Python, Docker, or any account other than GitHub to read the docs, propose a scenario, or contribute research.
 
-Nothing runnable beyond the CI checks exists yet; HANDOFF.md says what is implemented.
+The only runnable command so far is `ae inspect` (see the README); HANDOFF.md says what is implemented.
 
 ## Community and Communication
 

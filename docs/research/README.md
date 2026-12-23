@@ -12,4 +12,5 @@ Each one states the question, method, sources, findings, and limitations, and li
 - [Influence evidence classes for `caused_by`, `data.flow`, and S2](influence-evidence-ladder.md) (#23)
 - [Mapping OWASP Agent Control Standard (ACS) decisions to Agentic Evidence records](acs-mapping.md) (#15)
 - [Attempt, arrival and action at a boundary: one worked example from an agent study](attempt-arrival-and-action-at-a-boundary.md) (#24)
+- [G-TIME-002 cases from an external verifier: bound provenance, reach, and status freshness](g-time-002-cases-from-an-external-verifier.md) (#53, #21)
 - [Who actually replied? Identity and request linkage in agent handoffs](agent-handoff-reply-identity.md) (#64, #26)
