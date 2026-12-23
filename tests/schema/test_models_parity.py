@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from agentic_evidence.model.record import (
     _KIND_TO_PAYLOAD,
@@ -94,6 +95,28 @@ def test_record_digest_ignores_the_digest_field_it_computes() -> None:
     base = _load(EXAMPLE_FILES[0])
     altered = {**base, "record_digest": "sha256:" + "0" * 64}
     assert record_digest(altered) == record_digest(base)
+
+
+def test_record_digest_hashes_the_parsed_record_not_a_model_dump() -> None:
+    """Pin: digests hash the record as received, so a default ``model_dump`` differs.
+
+    Kept as-is on purpose (issue 62 round-1 decision, no ``exclude_unset``
+    handling): dumping materializes defaults the wire form left absent, here
+    ``correlation.invocation_id: null``, and the dumped form then fails
+    revalidation. A default ``model_dump`` is therefore not valid input to
+    ``record_digest``.
+    """
+    by_name = {p.name: p for p in EXAMPLE_FILES}
+    raw = _load(by_name["agent.decision--agent-runtime--asserted.json"])
+    assert "invocation_id" not in raw["correlation"]
+
+    dumped = EvidenceRecord(**raw).model_dump()
+    assert dumped["correlation"]["invocation_id"] is None
+    assert record_digest(dumped) != record_digest(raw)
+    assert record_digest(dumped) != raw["record_digest"]
+
+    with pytest.raises(ValidationError, match="invocation_id"):
+        EvidenceRecord(**dumped)
 
 
 @pytest.mark.parametrize("path", INVALID_FILES, ids=lambda p: p.name)
