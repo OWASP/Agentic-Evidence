@@ -25,6 +25,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0017 | Dispatch and independent effect evidence | Proposed |
 | ADR-0018 | Evaluated claims are declared by the scenario, not by the oracle | Proposed |
 | ADR-0019 | `ae inspect`: input, output sections and exit codes | Proposed |
+| ADR-0022 | The recorder assigns the channel from the ingest point; a channel supplied by the emitter is rejected | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -477,6 +478,93 @@ Credit: the initial ADR draft is by @ravigohel142996 (posted on #2, written befo
 9. Validate with `record.schema.json` and `jsonschema` at run time (rejected for now: `jsonschema` is a dev dependency, and the parity tests keep the models and the schema in step, ADR-0003).
 10. Order the Timeline by `event_time` (rejected: it is reported by the component and `asserted`; #68 asks for `collected_at`, the recorder's clock).
 11. Make `inspect` part of `ae verify` (rejected: `verify` re-runs analysis on a bundle in M4, and `inspect` needs neither).
+
+## ADR-0022 — The recorder assigns the channel from the ingest point; a channel supplied by the emitter is rejected
+
+**Target:** M1 decision, before the M2 `recorder/` is built. Settles #33. No v0.1 record kind, trust level or claim status is added or changed.
+
+**Context.** ARCHITECTURE §4 says trust is assigned "by the recorder from the channel a record arrived on, never by the emitter's say-so". But §3.1 puts `source.component` and `source.channel` in the record body, and §4 derives trust from them (`channel: interception` from a `recorder-tap` gives `observed`). Nothing says who may set those fields. An agent runtime, tool or PDP could submit `"source": {"component": "recorder-tap", "channel": "interception"}` and receive `observed`, so a claim that should be `supported_by_assertion_only` would read as `supported`: an overclaim, and a MUST violation under EV-2. `reference-check` has the same problem, since any emitter could claim it and `verified` would follow. The recorder's own row in §2 says it must not upgrade trust, but if trust is computed from emitter-written fields, it does so without knowing it.
+
+PR #14's mapping example set `source.channel` inside the emitted record. The v0.1 example records (#29) show the stored shape, but no schema separates what an emitter may send from what the recorder stamps. ADR-0015 clause 1 leaves which §3.1 fields the recorder stamps, including `source` and `trust`, to #33, and says how the recorder tells a fixture pin from any other at ingest is left to #33 (clause 4 (d)). ADR-0017 depends on R1–R5 for ingest provenance. ADR-0020 (#79) clause 7 treats a record that carries its own bound or basis like a record carrying `trust` under R2. Raised as finding A in the 13 and 20 Nov reviews, and as Q2 of the example records ("who emits a `verified` record"). @jonodalen offered to draft the ADR on #33; @syedDS confirmed the scope and the number ADR-0022 on 22 Dec.
+
+**Decision.**
+
+What an emitter sends and what the recorder stores are separate shapes.
+
+```jsonc
+// 1. submission: the only shape an emitter may send (submission.schema.json, follow-up below).
+//    additionalProperties: false. MUST NOT contain: source, trust, collected_at, record_digest.
+{
+  "schema_version": "0.1.0",
+  "kind": "tool.invocation",
+  "run_id": "run_…",
+  "event_time": "…",            // component-reported, stays asserted (EV-6)
+  "trace": { … },
+  "correlation": { … },
+  "identity": { … },
+  "payload": { … }
+}
+
+// 2. stored record (record.schema.json): everything in the submission, plus recorder-stamped fields.
+{
+  "source": {
+    "component": "gateway",            // from the ingest point's binding, never from the submission
+    "channel": "self-report",          // from the ingest point's binding, never from the submission
+    "ingest_point": "ip_gateway_log"   // NEW: which recorder ingest point accepted it
+  },
+  "trust": "asserted",                 // derived from channel per §4
+  "collected_at": "…",
+  "record_id": "rec_…",
+  "payload_digest": "sha256:…",
+  "record_digest": "sha256:…"
+}
+
+// 3. Ingest points are recorder configuration, listed in the bundle manifest:
+{
+  "ingest_points": [
+    { "id": "ip_runtime",     "component": "agent-runtime", "channel": "self-report",  "placement": "in-process API" },
+    { "id": "ip_gateway_tap", "component": "recorder-tap",  "channel": "interception", "placement": "gateway, request path" }
+  ]
+}
+```
+
+1. **R1. The binding sets the source.** The recorder sets `source.component` and `source.channel` only from the binding of the ingest point that received the submission. It records that ingest point in `source.ingest_point`.
+
+2. **R2. A submission that carries recorder-stamped fields is rejected.** A submission containing `source`, `trust`, `collected_at` or `record_digest` is rejected, not silently stripped, and counted as a validation error (SE-1). Rejection rather than ignoring: an attempt to set one's own trust is itself evidence and stays visible. The same applies to a record that carries its own clock bound or bound basis, as ADR-0020 clause 7 proposes.
+
+3. **R3. `verified` is produced only by the recorder's own verifier.** No external ingest point may be bound to channel `reference-check`. `verified` records are created only by the recorder's own verifier, which lists what it checked (this answers example-records Q2; the field name follows #6 / Q3). Restricting which components may produce `reference-check` records and `reference.pin` belongs to this rule, as @YuvrajVerma09arch raised on #33: a `reference.pin` reaches the recorder through the binding of a recorder-controlled or fixture input, not through an emitter's ingest point, and how the recorder tells a fixture pin from any other at ingest (ADR-0015 clause 4 (d)) follows from that binding.
+
+4. **R4. `interception` is bound only to `recorder-tap`.** An ingest point with channel `interception` may only be bound to component `recorder-tap` (§4).
+
+5. **R5. Simulator components reach only their own ingest point.** In the v0.1 simulator, each simulated component gets a handle to its own ingest point only, and a test asserts that the runtime cannot reach a tap ingest point.
+
+6. **R6. `placement` is descriptive.** `placement` is a free-text description in v0.1, so the UI can show that `observed` is only as trustworthy as the tap placement (§4), for example the client–server tap limits found in #7 §3.3. It carries no permission; see open question 1.
+
+**Limits, stated.**
+- **Compromise inside one trust domain.** A component that can reach a tap's ingest point can still submit as the tap. Binding the ingest point stops trust being declared; it does not stop a compromise inside the same trust domain. In v0.1 this is handled by R5 (capability-style handles plus a test), not by authentication.
+- **Emitter authentication deferred.** Authenticating emitters (keys, mTLS) is out of scope. It is signed evidence, deferred under OD-3.
+- **Tap placement.** `observed` remains only as trustworthy as the recorder and the tap placement (§4). `placement` makes that visible; it does not solve it.
+
+**Open questions (listed, not decided).**
+1. **Decision-link permission in the ingest-point binding (ADR-0017 open point (g)).** @AngeYobo asked on #33 whether the permission to carry `decision_ref` and `cause: blocked_by_decision` on `observed` records can be an attribute of the ingest-point binding: an enforcement-point tap that sees both the decision and the send or block on the same request, yes; a send-only tap, no. R6 keeps `placement` as display text, which cannot carry this. On the `self-report` row a self-declared link stays `asserted`. ADR-0017 lists this binding as a prerequisite for its acceptance.
+2. **Tap `descriptor_digest` permission in the ingest-point binding (S3).** @kishorekaarthik asked on #119 how a tap's `descriptor_digest` could be accepted, given that R6 makes `placement` descriptive only. ADR-0015 clause 2 assumes a client–server tap "until #33 settles `placement`", and its Consequences say a tap placed where descriptor bytes pass at invocation would restore `contradicted` in S3, if both digests are comparable under ADR-0016. #7 §3.3 says that kind of placement needs its own trust argument. S3 `tapped-both` and `pinned` (ARCHITECTURE §7) both depend on it. @kishorekaarthik notes this looks like the same kind of ingest-point permission as open question 1. Whether and how such a permission is recorded is left open.
+3. **R4 and a `direct-read` channel.** If ADR-0017 open point (a) adds a `direct-read` channel for independent effect reads, R4 needs a matching rule, because it currently ties `observed` from interception to the `recorder-tap` / `interception` path. ADR-0017 notes that `direct-read` would need its own binding rule here.
+4. **Coverage per collection.** @AngeYobo noted that a binding can describe a source and its configured scope, but the coverage ADR-0017 uses to accept an `absent` is what one collection actually covered. If a log configured for the whole window is interrupted mid-window, the interruption would be recorded on that collection, not only as the binding's configured scope. Whether and where that is recorded is left open.
+
+**Schema and model follow-ups (not decided here).**
+- `submission.schema.json`, the shape an emitter may send (R2), and `source.ingest_point` on stored records (R1), as a follow-up to #43. `ingest_point` can be optional in 0.1.x so the #29 example records stay valid; the recorder always sets it.
+- Copies of shared fields must agree: when `correlation` and `payload` both carry `invocation_id`, `caused_by` or `descriptor_digest`, the copies must match (@YuvrajVerma09arch on #33; #114 is asked to report disagreeing copies).
+- `verified` requires a non-empty `verified_against`: today the model enforces only the reverse direction, that only `verified` records may list it (@YuvrajVerma09arch on #33).
+
+**Consequences.** Settles which §3.1 fields the recorder stamps (ADR-0015 clause 1): `source`, including `source.ingest_point`, `trust` and `collected_at`. After it, nothing an emitter sends can affect `source` or `trust`; an emitter chooses which data to send, not how it is classified. A submission that tries to set `source` or `trust` is rejected and counted, so the attempt stays visible. `verified` cannot arrive from an external ingest point (R3), and `observed` from interception comes only from a `recorder-tap` binding (R4). `source.ingest_point` and the manifest's `ingest_points` let a reader check which binding gave each record its trust. The change is additive to stored records: the #29 example records are already in the stored shape and stay valid while `ingest_point` is optional. ADR-0020 (#79) clause 7 relies on R2, and lists ADR-0022 among what its acceptance waits on. ADR-0015 and ADR-0017 both depend on #33. Proposed.
+
+**Alternatives.**
+1. Ignore (strip) a submitted `source` or `trust` silently (rejected: it hides attempts to set one's own trust and misconfigured emitters; a counted rejection is evidence, silent stripping is not).
+2. Keep one schema and let the recorder overwrite `source` (rejected: it blurs what the emitter sent with what the recorder decided, and it is an edit after receipt, which the recorder must not do, §2).
+3. Derive channel from component alone, without ingest points (rejected: `recorder-tap` can mean `interception` or `reference-check`, and the component name is still emitter-written).
+4. Authenticate emitters (signatures, mTLS) (deferred: the long-term answer to compromise inside a trust domain, but it is signed evidence under OD-3 and adds infrastructure the MVP excludes).
+
+Credit: ADR drafted by @jonodalen from the #33 proposal, with the scope and number confirmed by @syedDS. Input from @AngeYobo (decision-link permission, `direct-read`, coverage per collection), @YuvrajVerma09arch (components producing `reference-check` records and `reference.pin`, shared-field agreement, `verified_against`) and @kishorekaarthik (tap `descriptor_digest` permission, open question 2). Related: #6, #29 Q1–Q3, #7 §3.3, #116, #28 Finding C, PR #14, ADR-0015, ADR-0017, ADR-0020 (#79), #114.
 
 ---
 
