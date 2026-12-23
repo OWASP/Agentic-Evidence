@@ -94,6 +94,29 @@ A hash can help detect changes only when the comparison value is itself
 trustworthy and protected. A hash alone does not prove who generated a
 record or whether events were omitted.
 
+## Replayable evidence corpora and verification semantics
+
+Community and research resources relevant to the claim evaluator (#105)
+and the bundle integrity design (#108). These are secondary sources
+(experimental research and individual submissions), not endorsements.
+
+-   **draft-correctover-ccs (IETF individual submission):**
+    https://datatracker.ietf.org/doc/draft-correctover-ccs/
+    -   Signed evidence receipts for agent tool calls. Individual
+        submission, not an RFC or IETF endorsement. Relevant to the
+        trust levels in ARCHITECTURE.md §4 and the EV-2 distinction
+        between "asserted" and "verified" records.
+-   **Verifier Divergence Corpus (DOI 10.5281/zenodo.24618874):**
+    https://doi.org/10.5281/zenodo.24618874
+    -   A public corpus of agent-action verification vectors with a
+        replayable outcome taxonomy: measured/pass, measured/fail,
+        not_measured, and an explicit verifier_absent state. Vectors
+        replay without the publisher. Prior art for claim statuses
+        (EV-3) and for hash-based integrity wording (EV-5/EV-7): the
+        small-subgroup case in the corpus shows a digest matching while
+        the verified key differs from the approved one, which is why a
+        hash alone must not imply authorship.
+
 ## Related protocols and ecosystems
 
 -   **Model Context Protocol (MCP):** https://modelcontextprotocol.io/
