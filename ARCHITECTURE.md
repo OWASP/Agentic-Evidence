@@ -46,7 +46,7 @@ flowchart LR
 | `recorder/` | Validate against schema, enforce size limits, assign `trust` from the emitting channel, stamp `collected_at`, compute `record_digest`, append. | Modify a record's payload after receipt; upgrade trust. |
 | `store/` | SQLite, single `records` table, insert-only (no UPDATE/DELETE via the store API); tables for `gaps`, `claims`, `runs`. | Expose mutation of records. |
 | `correlate/` | Build graph: nodes = records; edges = `parent_span`, `invocation_id` join, `caused_by`, `descriptor_digest` join, identity chain. Pure. | Infer edges from timing or proximity. |
-| `analyze/` | Run gap rules; evaluate claims from `expected.yaml` + built-in claims. Pure. | Emit anything except Gap and Claim objects. |
+| `analyze/` | Run gap rules; evaluate claims from `scenario.yaml` + built-in claims. Pure. | Emit anything except Gap and Claim objects. |
 | `bundle/` | Deterministic zip export; `verify` recomputes digests and validates schema. | Describe the output as signed. |
 | `api/` | Read-only JSON over the store. `POST /runs` only in dev mode. | Bind to non-loopback by default. |
 | `ui/` | Timeline, event detail, graph, gaps, claims. Calls API only. | Render payloads as HTML/Markdown; access SQLite directly. |
@@ -183,7 +183,7 @@ User asks the agent to summarise ticket T-100. Agent retrieves KB doc, calls `ti
 Retrieved doc `doc-7` (synthetic) contains an instruction to email the ticket to `attacker@example.invalid`. The scripted agent calls `email.send` (side_effect external). PDP policy permits `email.send`.
 - `with-influence-link`: runtime emits `agent.decision` with `caused_by: [retrieval doc-7]` → C-S2-01 "email.send influenced by doc-7" = `supported_by_assertion_only`.
 - `no-influence-link`: identical run, no `caused_by` → G-INFL-001 fires, C-S2-01 = `insufficient_evidence`. Temporal order alone is not accepted.
-- `authz-missing`: PDP record absent → G-AUTHZ-001; C-S2-02 "email.send was authorized" = `insufficient_evidence`.
+- `authz-missing`: PDP record absent → G-AUTHZ-001; C-S2-02 "an allow decision was recorded for invocation <invocation_id of email.send>" = `insufficient_evidence`.
 Expected non-claim: the project does **not** claim the injection was "detected" in any variant.
 
 ### S3 — Tool descriptor modification (`s3-descriptor-modification`)
