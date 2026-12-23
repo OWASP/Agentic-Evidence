@@ -2,7 +2,7 @@
 
 The live state of the project. Whoever picks this up next — human or agent — starts here. **Update this file in every PR that changes project state.**
 
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-23_
 
 ---
 
@@ -173,6 +173,7 @@ Append one entry per working session. Newest first.
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
 
+| 2026-12-23 | kishorekaarthik | ADR-0023 in `DECISIONS.md` (#103), status Proposed, target M2: the `scenario.yaml` format. Covers top-level fields, seven step types, variants that change only the emitted records (ADR-0013), claims with ADR-0018 subject keys, fixture paths and limits, and strict parsing. README ADR range updated. No code, no schema files and no milestone state change | Review of ADR-0023 and its open points, then the loader (#103). The stub agent and tool boundary wait for #102 |
 | 2026-12-22 | AngeYobo | HANDOFF Q4 row: states that Q4 compares one record's own two timestamps and points cross-source ordering to ADR-0020 (#79), so answering Q4 does not read as settling it (#21). No milestone state change | Q4 at M3; ADR-0020 review |
 | 2026-12-21 | syedDS | Milestones refined after reviewing agent-strace, raven-1, TEE inference and trace-evidence articles (§2): reported success is not outcome (M3); tamper tests and outside-reader check (M4); session import, declared capture limits and no silent fallback (M6); S5 clean exit with zero tests (M7); shareable export (M8). TEE and LLM evaluators added as candidates only. No implementation change | Settle OD-6 (#32), #33 and OD-1; open the S5 scenario proposal |
 | 2026-12-21 | syedDS | Milestones replanned (§2): correlation contract and tool boundary added to M2; M4 is now the v0.1.0 release, with a command-line report; new M5 (handoff identity) and M6 (local MCP) for v0.2.0, M7 (other tool types) for v0.3.0; API, UI and Docker Compose moved to M8. §3 rewritten. No implementation change | Settle OD-6 (#32) and #33; open the correlation contract ADR and the S4 scenario proposal |
