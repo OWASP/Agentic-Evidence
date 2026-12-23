@@ -8,7 +8,7 @@ Agent observability can show that an event was logged. A security investigation 
 
 Agentic Evidence focuses on **evidence sufficiency, execution reconstruction, and security investigation**. It complements agent security taxonomies and testing projects rather than duplicating them.
 
-> **Project status:** Incubation. The v0.1 record schema, the v0.1 bundle manifest schema, and a first read-only command, `ae inspect`, exist today. There is no recorder, scenario runner, gap rule, or claim evaluator yet, so the project can show what a set of records contains, but not yet which conclusions they support. Everything else described here is the intended MVP, documented as **Proposed** decisions that may change. See [Current status](#current-status).
+> **Project status:** Incubation. The v0.1 record schema, the v0.1 gap schema, the v0.1 bundle manifest schema, and a first read-only command, `ae inspect`, exist today. There is no recorder, scenario runner, gap rule, or claim evaluator yet, so the project can show what a set of records contains, but not yet which conclusions they support. Everything else described here is the intended MVP, documented as **Proposed** decisions that may change. See [Current status](#current-status).
 
 ## Goals
 
@@ -60,12 +60,12 @@ Not evaluated
 
 ## Current status
 
-_Last reviewed: 2026-12-19._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-PR record of project state.
+_Last reviewed: 2026-12-21._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-PR record of project state.
 
 | Milestone | Scope | Status |
 |---|---|---|
 | **M0** Repo hygiene and governance | Governance docs, issue forms, CI, secret scanning, Dependabot, doc-link test | Mostly done. Open: who can accept ADRs ([#32](https://github.com/OWASP/Agentic-Evidence/issues/32)), ADR acceptance, remaining repo settings |
-| **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `bundle-manifest` schema ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)). Open: `gap` schema ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38), in review in [#81](https://github.com/OWASP/Agentic-Evidence/pull/81)), `claim` schema, the `gap`, `claim` and `bundle-manifest` models, the schema versioning policy ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35)), per-claim status derivation ([#6](https://github.com/OWASP/Agentic-Evidence/issues/6)), schema and model parity fixes ([#62](https://github.com/OWASP/Agentic-Evidence/issues/62), [#63](https://github.com/OWASP/Agentic-Evidence/issues/63)), and the final canonical number format |
+| **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `gap` schema ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38)), `bundle-manifest` schema ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)). Open: `claim` schema, the `gap`, `claim` and `bundle-manifest` models, the schema versioning policy ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35)), per-claim status derivation ([#6](https://github.com/OWASP/Agentic-Evidence/issues/6)), schema and model parity fixes ([#62](https://github.com/OWASP/Agentic-Evidence/issues/62), [#63](https://github.com/OWASP/Agentic-Evidence/issues/63)), and the final canonical number format |
 | **M2** Deterministic core, correlation contract, S1 | Clock, IDs, stub agent, recorder, store, S1; a tool boundary interface with a mock tool, and explicit invocation linking across it | Not started. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) |
 | **M3** Correlation, gap rules, claims, S2/S3 | Gap rules, claim evaluators, S2 and S3 | Not started. One early slice, record linking, is open for contributors ([#67](https://github.com/OWASP/Agentic-Evidence/issues/67)) |
 | **M4** Reconstruct, bundle, v0.1.0 release | `ae reconstruct` report, evidence bundle, `verify`, getting-started walkthrough, OTel GenAI mapping, SBOM | Not started. The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet. The OTel GenAI mapping doc ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)) is in review in [#83](https://github.com/OWASP/Agentic-Evidence/pull/83) |
