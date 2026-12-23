@@ -81,7 +81,7 @@ _Last reviewed: 2026-12-21._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-
 
 `ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its input, output, and exit codes are set out in ADR-0019 ([#69](https://github.com/OWASP/Agentic-Evidence/pull/69)), which is Proposed like every other ADR, so they may still change.
 
-All architecture decisions in [DECISIONS.md](DECISIONS.md) (ADR-0001 to ADR-0019) are currently **Proposed**; none is accepted yet. ADR-0020 is in review in [#79](https://github.com/OWASP/Agentic-Evidence/pull/79). The record schema doesn't yet apply ADR-0015 and ADR-0016; the [schema README](schemas/evidence/v0.1/README.md#known-differences-from-the-proposed-adrs) lists the differences.
+All architecture decisions in [DECISIONS.md](DECISIONS.md) (ADR-0001 to ADR-0019, and ADR-0023) are currently **Proposed**; none is accepted yet. ADR-0020 is in review in [#79](https://github.com/OWASP/Agentic-Evidence/pull/79). The record schema doesn't yet apply ADR-0015 and ADR-0016; the [schema README](schemas/evidence/v0.1/README.md#known-differences-from-the-proposed-adrs) lists the differences.
 
 **Research published so far** ([docs/research/](docs/research/README.md)):
 

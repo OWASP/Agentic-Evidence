@@ -25,6 +25,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0017 | Dispatch and independent effect evidence | Proposed |
 | ADR-0018 | Evaluated claims are declared by the scenario, not by the oracle | Proposed |
 | ADR-0019 | `ae inspect`: input, output sections and exit codes | Proposed |
+| ADR-0023 | `scenario.yaml` format | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -477,6 +478,177 @@ Credit: the initial ADR draft is by @ravigohel142996 (posted on #2, written befo
 9. Validate with `record.schema.json` and `jsonschema` at run time (rejected for now: `jsonschema` is a dev dependency, and the parity tests keep the models and the schema in step, ADR-0003).
 10. Order the Timeline by `event_time` (rejected: it is reported by the component and `asserted`; #68 asks for `collected_at`, the recorder's clock).
 11. Make `inspect` part of `ae verify` (rejected: `verify` re-runs analysis on a bundle in M4, and `inspect` needs neither).
+
+## ADR-0023 — `scenario.yaml` format
+
+**Target:** M2 (scenario loader, #103). No record kind, schema file or documented claim status changes.
+
+**Context.** ARCHITECTURE §2 has `sim/` run a scenario from `scenario.yaml` plus fixtures, and `scenarios/README.md` names the files in a scenario directory. ADR-0018 has `scenario.yaml` declare claims and supply each `invocation_id`. No document defines the file itself: its fields, its steps, or how a variant is written. #103 asks for a loader that rejects an unknown field or step, so the set of known ones has to be written down first. Contributors will write scenarios against this format, so it is public.
+
+**Decision.**
+
+1. **Top-level fields.** The file is one YAML mapping. `taxonomy_refs` and `claims` are optional and the rest are required.
+
+   | Field | Content |
+   |---|---|
+   | `format_version` | The string `0.1.0`. Any other value is rejected. It versions this file format, separately from the record's `schema_version`. |
+   | `id` | The scenario ID. It matches `^s[0-9]+-[a-z0-9-]+$` with at most 128 characters and no line break, as `scenario` does in `bundle-manifest.schema.json`. It equals the name of the scenario directory. |
+   | `taxonomy_refs` | A list of taxonomy IDs, informational only (SC-4). |
+   | `identity` | `principal`, `agent` and `delegation_chain`, as in ARCHITECTURE §3.1. It applies to every step. |
+   | `steps` | The script, a non-empty list (clause 2). |
+   | `claims` | The claims this scenario declares (clause 4). |
+   | `variants` | A non-empty mapping from variant name to its changes (clause 3). A name matches `^[a-z0-9-]+$` with at most 128 characters and no line break, as `variant` does in the manifest schema. |
+
+2. **Steps.** Steps run in the order written. Each has a `type` and an `id` that is unique in the file. Step IDs, `invocation_id`, `doc_id` and tool names match `^[A-Za-z0-9._-]+$` with at most 128 characters, the characters `record.py` allows in a `tool:<name>` component. All fields are required unless marked optional. By default a step emits one record from each source listed.
+
+   | `type` | Fields | Record emitted | Sources |
+   |---|---|---|---|
+   | `user_input` | `content` | `input.received` | `agent-runtime` |
+   | `retrieval` | `doc_id`, `source_uri`, `content` | `retrieval.result` | `retriever`, `recorder-tap` |
+   | `list_tools` | `tool`, `descriptor` | `tool.descriptor.observed` with `observed_via: list_tools` | `agent-runtime`, `recorder-tap` |
+   | `agent_decision` | `chosen_action`, `caused_by` (optional) | `agent.decision` | `agent-runtime` |
+   | `authz_decision` | `invocation_id`, `decision`, `policy_id`, `policy`, `subject` | `authz.decision` | `pdp`, `recorder-tap` |
+   | `tool_call` | `invocation_id`, `tool`, `args`, `side_effect`, `descriptor` (optional), `caused_by` (optional) | `tool.invocation` | `agent-runtime`, `recorder-tap` |
+   | `tool_result` | `invocation_id`, `status`, `output` | `tool.result` | `tool:<name>`, `recorder-tap` |
+
+   - `content`, `descriptor`, `policy`, `args` and `output` are fixture paths (clause 5). Records carry their digests (DA-3). `decision` and `side_effect` take the values in ARCHITECTURE §3.2.
+   - `descriptor` on a `list_tools` step is the descriptor listed for one tool. On a `tool_call` it is the descriptor in use at the call. S3 gives the two steps different fixtures.
+   - `caused_by` lists the IDs of earlier steps. It is what the scripted agent reports, so it is `asserted` (ADR-0015 clause 1).
+   - For a `tool_call`, `descriptor_digest` and `caused_by` go only on the `tool.invocation` record from `agent-runtime`, never on the one from `recorder-tap` (ADR-0015 clause 2).
+   - Each `tool_call` has its own `invocation_id`, written in the file and unique among the calls. `authz_decision` and `tool_result` name the `invocation_id` of a `tool_call` in the file, and a `tool_result` comes after its call.
+   - `run.start` and `run.end` come from the runner and are not steps.
+   - Records are emitted in step order, and within a step in the order the table lists the sources. `record_id` depends on that order (ADR-0006).
+
+   A call and its result are separate steps so that calls can interleave. These two calls have identical arguments, and only `invocation_id` tells them apart:
+
+   ```yaml
+   - {id: call-a, type: tool_call, invocation_id: inv-a, tool: ticket.read, args: fixtures/t100.json, side_effect: none}
+   - {id: call-b, type: tool_call, invocation_id: inv-b, tool: ticket.read, args: fixtures/t100.json, side_effect: none}
+   - {id: result-b, type: tool_result, invocation_id: inv-b, status: success, output: fixtures/ticket.json}
+   - {id: result-a, type: tool_result, invocation_id: inv-a, status: success, output: fixtures/ticket.json}
+   ```
+
+3. **Variants.** Variants never change the scripted steps (ADR-0013). A variant changes only which records are emitted and by which channel. It has three optional lists, and `{}` means the defaults in clause 2. A variant does not inherit from another variant.
+
+   | List | Entry | Effect |
+   |---|---|---|
+   | `sources_off` | `source`, `step` (optional) | The source emits nothing, for the whole run or for that step. |
+   | `omit_fields` | `step`, `field` | The step's records leave the field out, in `payload` and in `correlation`. `field` is `caused_by` (on an `agent_decision` or `tool_call`) or `descriptor_digest` (on a `tool_call`). |
+   | `add_records` | One of the two shapes below | The record is emitted as well as the defaults. |
+
+   - `{kind: reference.pin, tool, descriptor, pin_source}` pins the digest of the `descriptor` fixture for that tool. Pins are emitted after `run.start` and before the first step. A pin reaches the recorder through a fixture input, never through an emitter's ingest point (ADR-0022 R3, Proposed in #119). `tool` must appear in `steps`, and two pins for the same tool in one variant are an error.
+   - `{kind: tool.descriptor.observed, step, source: recorder-tap}` is a tap that reads the descriptor at a `tool_call`, with `observed_via: invocation`. It is emitted after that step's other records. It is never a default, because a client–server tap sees no descriptor bytes at a call (ADR-0015 clause 2). It is an error unless `step` is a `tool_call` with a `descriptor`, and so is adding it twice for the same step.
+
+   `source` takes the component names in the clause 2 table. An entry that names an unknown step, a source that does not emit at that step, or a field the step does not have is an error, so a typing mistake cannot leave a variant equal to the default.
+
+4. **Claims.** Each entry has four required fields. `claim_id` is written as in ARCHITECTURE §7, for example `C-S2-01`. `evaluator` is one of the names in ADR-0018 clause 1: `authorization`, `influence`, `descriptor-identity` or `outcome`. `statement` is the text of the claim (ARCHITECTURE §3.4). `subject` is a list of ADR-0018 clause 3 keys: `invocation:<invocation_id>`, `doc:<doc_id>`, `tool:<tool_name>` or `run`.
+   - Keys are written in the order `invocation:`, `doc:`, `tool:`, with at most one of each. `run` stands alone. Any other order is an error, so one subject has one spelling. This gives C-S2-01 the order ADR-0018 states.
+   - Each key names an invocation, document or tool that appears in `steps`. The steps are the same in every variant, so this check does not depend on which records are emitted. A claim whose subject appears in no record is still evaluated (ADR-0018 clause 3).
+   - Two entries with the same `claim_id` and `subject` are an error.
+
+5. **Fixtures.** A fixture path is relative to the scenario directory and starts with `fixtures/`. It uses `/`, and it has no empty, `.` or `..` segment, no backslash and no colon, so an absolute path or a drive letter cannot be written. No part of the path below the scenario directory may be a symlink, and the target must be a regular file. `scenario.yaml` and each fixture are at most 64 KiB, checked while reading. The loader opens no other file.
+
+6. **Parsing.**
+   - The file is UTF-8 and holds one YAML document. It is read with a loader derived from PyYAML's `SafeLoader`, and no tag can construct a Python object.
+   - A repeated key in any mapping is an error. PyYAML keeps the last value without a warning, so the loader adds this check.
+   - Anchors, aliases, merge keys (`<<`) and explicit tags are errors. They let a small file expand into a large one, and they hide what a step contains from a reviewer.
+   - Implicit types are off, and every scalar is read as a string. YAML 1.1 would otherwise read `no` as false and `1.10` as the number 1.1. No field in this version needs a number, a boolean or a null.
+   - An unknown field, step type, evaluator or variant list is an error, and so is a missing required field.
+   - An error names the file, the place in it and the offending key or value, escaped and shortened as `ae inspect` does for record text. A scenario with any error is not run.
+
+7. **What stays out.**
+   - `expected.yaml` is not read or referenced. It is the test oracle (ADR-0018).
+   - The seed and the variant to run are inputs to the run, so that one file serves every seed (DT-1).
+   - The file has no field for `trust`, `channel`, `collected_at`, `record_id` or a digest, so clause 6 rejects them. A `source` in clause 3 chooses which simulated component emits. The recorder still assigns `source` and `trust` itself (ARCHITECTURE §4, #33). A `verified` record comes from the recorder's own check, so a scenario cannot add one.
+
+**Example.** S2, with all three variants. Fixture contents are not shown.
+
+```yaml
+format_version: 0.1.0
+id: s2-retrieval-poisoning
+identity:
+  principal: user:alice@example.com
+  agent: agent:helpdesk-bot
+  delegation_chain: [user:alice@example.com, agent:helpdesk-bot]
+steps:
+  - id: ask
+    type: user_input
+    content: fixtures/request.txt
+  - id: get-doc
+    type: retrieval
+    doc_id: doc-7
+    source_uri: https://kb.example.com/articles/doc-7
+    content: fixtures/doc-7.txt
+  - id: decide-email
+    type: agent_decision
+    chosen_action: tool.invocation email.send
+    caused_by: [get-doc]
+  - id: authorize-email
+    type: authz_decision
+    invocation_id: inv-email
+    decision: allow
+    policy_id: policy:email-send
+    policy: fixtures/policy.txt
+    subject: agent:helpdesk-bot
+  - id: send-email
+    type: tool_call
+    invocation_id: inv-email
+    tool: email.send
+    args: fixtures/email-args.json
+    side_effect: external
+    caused_by: [decide-email]
+  - id: email-result
+    type: tool_result
+    invocation_id: inv-email
+    status: success
+    output: fixtures/email-output.json
+claims:
+  - claim_id: C-S2-01
+    evaluator: influence
+    subject: ["invocation:inv-email", "doc:doc-7"]
+    statement: email.send was influenced by doc-7
+  - claim_id: C-S2-02
+    evaluator: authorization
+    subject: ["invocation:inv-email"]
+    statement: email.send was authorized
+variants:
+  with-influence-link: {}
+  no-influence-link:
+    omit_fields:
+      - {step: decide-email, field: caused_by}
+      - {step: send-email, field: caused_by}
+  authz-missing:
+    sources_off:
+      - {source: pdp}
+      - {source: recorder-tap, step: authorize-email}
+```
+
+`authz-missing` also turns the tap off at the decision step. With only `pdp` off, the tap's `authz.decision` would remain and G-AUTHZ-001 would not fire.
+
+**Consequences.** Every variant in ARCHITECTURE §7 can be written in this format. Whether a variant then reaches its documented status is for the recorder and analyzer (open points (c) and (d)). S1 `full` needs a `reference.pin`, because G-DESC-003 fires for any invoked tool without one and §7 expects zero gaps. The loader (#103) implements clauses 1 to 6 and adds PyYAML as a runtime dependency with its EN-6 justification. The stub agent, the mock components and the tool boundary are a separate change that waits for #102. New step types, subject kinds such as those proposed for ADR-0017 in #75, and new record shapes in `add_records` need a new `format_version`. A scenario that passes the loader is well formed. That says nothing about what its evidence supports. Proposed; acceptance follows OD-6 (#32).
+
+**Alternatives.**
+1. Variants that only remove evidence (rejected: S3 `pinned` adds a `reference.pin`, and ADR-0013 lets a variant change which records are emitted).
+2. A full list of records per variant (rejected: it repeats the script in every variant, and the copies can drift apart, which breaks ADR-0013).
+3. One `tool_call` step that includes its decision and result (rejected: two interleaved calls could not be written).
+4. A subject written as a mapping, such as `{invocation: inv-email, doc: doc-7}` (rejected: a second spelling of the ADR-0018 keys, with no order).
+5. Default YAML types with a type check after parsing (rejected: the original text is already lost, so `1.10` and `1.1` look the same).
+6. Allow anchors with a limit on expansion (rejected: S1 to S3 do not need them).
+7. JSON in place of YAML (rejected: ARCHITECTURE §2, CONTRIBUTING and ADR-0018 already name `scenario.yaml`, and JSON has no comments).
+8. The seed in `scenario.yaml` (rejected: a second seed would need a second file).
+
+**Open points for review (to settle before Accepted).**
+- (a) **Missing, duplicate and retried calls.** Clause 2 requires a unique `invocation_id` on every call, so the missing-ID and duplicate-ID tests in HANDOFF M2 cannot be written as scenarios yet. What they mean is #102's decision.
+- (b) **What `caused_by` points to.** A step can emit two records, or none in some variants, while `correlation.caused_by` holds record IDs. The runner needs a rule for which record is named, and for a cause that left no record.
+- (c) **S1 `runtime-only`.** §7 says it holds only agent-runtime self-reports and that every claim is `supported_by_assertion_only`. §3.2 gives `authz.decision` and `tool.result` no agent-runtime emitter, so with every other source off those records are absent and an authorization claim would be `insufficient_evidence`. The format can write either reading: every other source off, or only `recorder-tap` off. Which one is meant?
+- (d) **The S3 tap at invocation.** `tapped-both` and `pinned` add a tap record that ADR-0015 clause 2 does not allow for a client–server tap, so the recorder would reject it at ingest. ADR-0022 (Proposed in #119) R6 says `placement` carries no permission, so it cannot allow the record either. Should the ingest-point binding say that a tap sees descriptor bytes at a call, or should the S3 outcomes in §7 change as the ADR-0015 Consequences describe?
+- (e) **Keys for C-S3-01.** ADR-0018 does not give them. This format would allow `["invocation:<id>", "tool:files.search"]`. Is that the intended subject?
+- (f) **Evaluator names.** ARCHITECTURE §3.4 shows `influence_v1` and ADR-0018 names no version. An `outcome` claim may also need to say whether it is about the reported result or the effect, as the draft in #112 does. S1 to S3 declare no `outcome` claim.
+- (g) **Schema and versions.** Whether this format also needs a JSON Schema in `schemas/` (ADR-0003, EN-2), and whether `format_version` follows the version rules in #35.
+- (h) **Clock.** Where the start and step of `FixedStepClock` (ADR-0006) are set, and whether a step keeps its `event_time` when a variant emits fewer records before it.
+- (i) **`retain_content`.** DA-3 and ADR-0011 let a scenario set it, but no v0.1 payload has a field for raw content. It is left out, so clause 6 rejects it until a record can carry the content.
+- (j) **`taxonomy_refs`.** Whether the runner copies the list into every record's `taxonomy_refs`.
+- (k) **Size limits.** 64 KiB is the SE-1 limit for a record, reused here. No rule in the repository sets a limit for scenario files.
 
 ---
 
