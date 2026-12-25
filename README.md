@@ -68,7 +68,7 @@ _Last reviewed: 2026-12-21._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-
 | **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `gap` schema ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38)), `bundle-manifest` schema ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)). Open: `claim` schema, the `gap`, `claim` and `bundle-manifest` models, the schema versioning policy ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35)), per-claim status derivation ([#6](https://github.com/OWASP/Agentic-Evidence/issues/6)), schema and model parity fixes ([#62](https://github.com/OWASP/Agentic-Evidence/issues/62), [#63](https://github.com/OWASP/Agentic-Evidence/issues/63)), and the final canonical number format |
 | **M2** Deterministic core, correlation contract, S1 | Clock, IDs, stub agent, recorder, store, S1; a tool boundary interface with a mock tool, and explicit invocation linking across it | Not started. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) |
 | **M3** Correlation, gap rules, claims, S2/S3 | Gap rules, claim evaluators, S2 and S3 | Not started. One early slice, record linking, is open for contributors ([#67](https://github.com/OWASP/Agentic-Evidence/issues/67)) |
-| **M4** Reconstruct, bundle, v0.1.0 release | `ae reconstruct` report, evidence bundle, `verify`, getting-started walkthrough, OTel GenAI mapping, SBOM | Not started. The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet. The OTel GenAI mapping doc ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)) is in review in [#83](https://github.com/OWASP/Agentic-Evidence/pull/83) |
+| **M4** Reconstruct, bundle, v0.1.0 release | `ae reconstruct` report, evidence bundle, `verify`, getting-started walkthrough, OTel GenAI mapping, SBOM | In progress. Done: OTel GenAI mapping doc ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)). The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet |
 
 **Planned after v0.1.0 (not started; each needs its own issue or ADR):**
 
@@ -182,6 +182,7 @@ This is the intended end-to-end workflow. Today, only part of step 5 works: `ae 
 - [Research](docs/research/README.md): Research write-ups and the issues they inform.
 - [Glossary](docs/glossary.md): Trust levels, gaps, claims, and other shared terms.
 - [Agentic Process Evidence integration](docs/integration/agentic-process-evidence.md): How to project APE session logs and process evidence into evidence records.
+- [OpenTelemetry GenAI semantic conventions mapping](docs/integration/otel-genai-semantic-conventions.md): Which OTel GenAI and MCP attributes fill which evidence fields, and which fields OTel has no source for (ADR-0012).
 - [Security Policy](SECURITY.md): How to report a vulnerability privately.
 - [Resources](RESOURCES.md): Standards, specifications, and related security projects.
 - [FAQ](FAQ.md): Project scope, evidence trust, telemetry limitations, and contribution questions.
