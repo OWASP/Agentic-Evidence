@@ -68,7 +68,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "The schema version the bundle writer validated the bundle's records against (ADR-0020). Any 0.1 patch release is accepted; the writer sets it from its own build, never from the records.",
+      "description": "The schema version the bundle writer validated the bundle's records against (ADR-0021). Any 0.1 patch release is accepted; the writer sets it from its own build, never from the records.",
       "type": "string",
       "pattern": "^0\\.1\\.(0|[1-9][0-9]*)$",
       "not": {

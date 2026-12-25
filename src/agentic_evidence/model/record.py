@@ -361,7 +361,7 @@ class EvidenceRecord(_Strict):
     ``run.start`` cannot carry an ``authz.decision`` payload.
     """
 
-    # Any patch release of this build's MAJOR.MINOR (ADR-0020).
+    # Any patch release of this build's MAJOR.MINOR (ADR-0021).
     schema_version: Annotated[str, AfterValidator(require_supported_schema_version)]
     record_id: str = Field(min_length=1)
     run_id: str = Field(min_length=1)

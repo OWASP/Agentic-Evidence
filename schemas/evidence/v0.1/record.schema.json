@@ -441,7 +441,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "The schema version the record was written for (ADR-0020). Any 0.1 patch release is accepted; the record is always validated against this schema, never against the version it declares.",
+      "description": "The schema version the document was written for (ADR-0021). Any 0.1 patch release is accepted; the document is always validated against this schema, never against the version it declares.",
       "type": "string",
       "pattern": "^0\\.1\\.(0|[1-9][0-9]*)$",
       "not": {

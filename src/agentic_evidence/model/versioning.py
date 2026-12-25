@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Which ``schema_version`` values this build accepts (ADR-0020).
+"""Which ``schema_version`` values this build accepts (ADR-0021).
 
 The record, gap, claim and bundle-manifest schemas share one version. While it is
 ``0.x``, a build accepts exactly its own MAJOR.MINOR with any patch number, and a
@@ -37,6 +37,6 @@ def require_supported_schema_version(value: str) -> str:
     if not _ACCEPTED.fullmatch(value):
         raise UnsupportedSchemaVersionError(
             f"schema_version {value!r} is not supported: this build accepts "
-            f"{SCHEMA_SERIES}.x only (ADR-0020)"
+            f"{SCHEMA_SERIES}.x only (ADR-0021)"
         )
     return value
