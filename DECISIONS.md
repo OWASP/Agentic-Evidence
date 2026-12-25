@@ -26,6 +26,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0018 | Evaluated claims are declared by the scenario, not by the oracle | Proposed |
 | ADR-0019 | `ae inspect`: input, output sections and exit codes | Proposed |
 | ADR-0020 | Cross-source ordering conclusions record their bound provenance; a claim cannot rest on a defaulted, assumed or undeclared bound | Proposed |
+| ADR-0021 | Schema versioning: one version for the set; a 0.x build accepts only its own MAJOR.MINOR | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -641,6 +642,33 @@ Cases 1, 2, 4 and 5 match the external verifier's result. Cases 3 and 6 differ f
 - **Field and value names** (`basis` values, reason codes, `subject` / `reference`, `time_field`, `order`, `apparent_order`, `margin_ms`). Recommended: keep the names as proposed in #53, with `time_field` added. Alternative: maintainers rename any of them; AMEP has said it will follow whatever the project settles on, so the names are worth choosing deliberately.
 
 Credit: ADR by @jonodalen, proposed in #53. @Mayur021 raised the problem on #21. @stafordtituss proposed `assumed`, reach and the freshness trigger, supplied the #54 cases, and pointed to the ETSI EN 319 102-1 and RFC 3161 precedents; he also offered the §3.3 suggestions (record the defaulted order and margin, equality at the bound, freshness as its own reason), agreed that reach should stay out of the first version, named the fields the #54 cases read, and read cases 6 and 7 as reaching only `supported_by_assertion_only`. @AngeYobo asked for the scope statement on reach and the ADR-0017 scoping note, and said D's schema request and the HANDOFF question will point to #53. @syedDS asked for the standalone ADR, status Proposed, targeting v0.2, and for the open points and the §6 and glossary wording to be carried inside it; he also pointed out that the earlier cap reasoning ran the wrong way, preferred leaving reach out of the first version, asked which field each ordering reads, and confirmed the number ADR-0020. G-TIME-001's scope was settled on #21 by @AngeYobo and @Mayur021.
+
+## ADR-0021 — Schema versioning: one version for the set; a 0.x build accepts only its own MAJOR.MINOR
+
+**Target:** #35. Changes `schema_version` and `$id` in `record.schema.json`, `gap.schema.json` and `bundle-manifest.schema.json`, and `schema_version` on `EvidenceRecord`. No record kind, trust rule or claim status changes, and every existing example and fixture stays valid.
+
+**Context.** EN-3 says schema versions follow semver and that `0.x` may break, and every record carries `schema_version: "0.1.0"` (ARCHITECTURE §3.1). Nothing says whether record, gap, claim and bundle manifest share one version, how the directory `schemas/evidence/v0.1/` relates to the full version, what a recorder does with a record that declares a version it does not support, or what counts as a break. Both schema files pin `schema_version` to `const "0.1.0"`, so the first patch release would reject every record written before it. `schema_version` is set by the emitter, and record content is attacker-controlled (SE-1 to SE-3): if a recorder validated each record against the version the record declares, an emitter could pick the laxest schema to get a record through.
+
+**Decision.**
+
+1. **One version for the set.** `record`, `gap`, `claim` and `bundle-manifest` share one version. It is full semver, `MAJOR.MINOR.PATCH`, with no leading zeros and no pre-release or build suffix, and it is required on each.
+2. **Directory and `$id` carry MAJOR.MINOR.** The directory is `schemas/evidence/v<MAJOR>.<MINOR>/` and each schema's `$id` is `urn:owasp:agentic-evidence:schema:evidence:<MAJOR>.<MINOR>:<name>`. A patch release edits those files in place and bumps the patch number, so neither changes. `$id` stays a URN so validation never fetches anything.
+3. **Acceptance.** While the version is `0.x`, a build accepts exactly its own MAJOR.MINOR, with any patch number: a `0.1` build accepts `0.1.0` and `0.1.7`, and rejects `0.2.0`, `1.0.0` and `0.1`. A record is always validated against the build's own schema, never against the version it declares. A record with any other version is rejected and counted like any other rejected record (SE-1, fail closed). It is never converted or validated best-effort. No build accepts more than one MAJOR.MINOR before v1.
+4. **What a bump may change.**
+   - **Patch:** descriptions, examples and wording. Nothing that changes which documents are valid, so accepting every patch number of a series (clause 3) can never let a record through a laxer schema.
+   - **Minor (`0.x`):** new kinds, fields or enum values, and any break. A break needs a stated reason in its ADR and a changelog entry.
+   - **Major:** not before OD-1 is resolved. There is no `1.0.0` until then.
+5. **Bundles.** The bundle writer sets the manifest's `schema_version` from its own build, never from the records. `ae verify` (M4) validates against its own build's schema; a manifest naming another MAJOR.MINOR is rejected and reported, as are records that declare one. A bundle can be edited by anyone who holds it (EV-7), so it cannot choose the schema it is checked against, for the same reason a record cannot (clause 3).
+6. **Batching.** Accepted proposals for the next minor version land together as one release (for example `0.2.0`), not one at a time.
+
+**Consequences.** `schema_version` in the record, gap and bundle-manifest schema files changes from `const "0.1.0"` to a pattern for `0.1.x`, and `EvidenceRecord` accepts the same values (`src/agentic_evidence/model/versioning.py`), checked by `tests/schema/test_schema_versioning.py` against all three schema files. The gap schema (#81) takes the same pattern, guard and `$id` as the record schema; the claim schema takes them when it lands. `$id` drops the patch number, which changes the published identifier once, while the schema is still `0.x`. Old records and bundles from another minor version can't be read by a newer build. That is intended: a bundle names the version it was written with, and a build of another MAJOR.MINOR rejects it (clause 5).
+
+**Alternatives.**
+- **A separate version per schema file:** more flexible, but a bundle would carry four versions that can disagree, and "valid bundle" becomes a matrix (rejected before v1).
+- **Accept any `0.x` and validate against the declared version:** convenient for old fixtures, but it lets an emitter choose the laxest schema (rejected, see Context).
+- **Full version in `$id` and the directory:** every patch would rename files and identifiers that consumers pin (rejected).
+- **URLs as `$id`:** standard practice, but it tempts validators into fetching (rejected, ADR-0003 keeps validation offline).
+- **Date-based versions:** simpler to bump, but EN-3 already commits to semver (rejected).
 
 ---
 

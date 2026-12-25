@@ -105,11 +105,11 @@ def test_schema_has_a_urn_id_and_no_remote_refs() -> None:
 
 def test_schema_id_is_exact() -> None:
     """The gap schema $id is pinned, so a typo in it fails this test."""
-    assert _load(GAP_SCHEMA_PATH)["$id"] == "urn:owasp:agentic-evidence:schema:evidence:0.1.0:gap"
+    assert _load(GAP_SCHEMA_PATH)["$id"] == "urn:owasp:agentic-evidence:schema:evidence:0.1:gap"
 
 
 def test_schema_version_matches_the_record_schema() -> None:
-    """Gap and record carry the same schema_version const (issue #38)."""
+    """Gap and record carry the same schema_version rule (issue #38, ADR-0021)."""
     gap = _load(GAP_SCHEMA_PATH)
     record = _load(RECORD_SCHEMA_PATH)
     assert gap["properties"]["schema_version"] == record["properties"]["schema_version"]

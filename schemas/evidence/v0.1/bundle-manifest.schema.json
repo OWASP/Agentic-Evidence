@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1.0:bundle-manifest",
+  "$id": "urn:owasp:agentic-evidence:schema:evidence:0.1:bundle-manifest",
   "title": "Evidence bundle manifest, schema v0.1.0",
   "description": "manifest.json of an evidence bundle (ARCHITECTURE section 8). It is written by the bundle writer, not by any emitter, and adds nothing to the trust of any record. It names the scenario, variant and seed that produced the bundle so the run can be reproduced (DT-1), and lists the SHA-256 digest of every other file in the bundle except SHA256SUMS and manifest.json itself. Integrity in v0.1 is a SHA-256 manifest only (EV-7, ADR-0009): it detects accidental change, and nothing more. Anyone who can edit the bundle can also rewrite the digests here and in SHA256SUMS, so a bundle that matches its manifest is not signed, not tamper-proof, and not proof that its records are true or complete.",
   "$defs": {
@@ -68,7 +68,12 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "0.1.0"
+      "description": "The schema version the bundle writer validated the bundle's records against (ADR-0021). Any 0.1 patch release is accepted; the writer sets it from its own build, never from the records.",
+      "type": "string",
+      "pattern": "^0\\.1\\.(0|[1-9][0-9]*)$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
     },
     "run_id": {
       "description": "The run_id of every record in records.jsonl. It also names the bundle file (bundle-<run_id>.zip), so it is limited to characters that are safe in a file name.",
