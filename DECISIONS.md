@@ -25,6 +25,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0017 | Dispatch and independent effect evidence | Proposed |
 | ADR-0018 | Evaluated claims are declared by the scenario, not by the oracle | Proposed |
 | ADR-0019 | `ae inspect`: input, output sections and exit codes | Proposed |
+| ADR-0020 | Cross-source ordering conclusions record their bound provenance; a claim cannot rest on a defaulted, assumed or undeclared bound | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -477,6 +478,169 @@ Credit: the initial ADR draft is by @ravigohel142996 (posted on #2, written befo
 9. Validate with `record.schema.json` and `jsonschema` at run time (rejected for now: `jsonschema` is a dev dependency, and the parity tests keep the models and the schema in step, ADR-0003).
 10. Order the Timeline by `event_time` (rejected: it is reported by the component and `asserted`; #68 asks for `collected_at`, the recorder's clock).
 11. Make `inspect` part of `ae verify` (rejected: `verify` re-runs analysis on a bundle in M4, and `inspect` needs neither).
+
+## ADR-0020 — Cross-source ordering conclusions record their bound provenance; a claim cannot rest on a defaulted, assumed or undeclared bound
+
+**Target:** v0.2, with #21. The v0.1 record kinds, S1–S3, and their expected outcomes are unchanged.
+
+**Context.** EV-6 requires an ordering conclusion to say which clock it used. It does not require the conclusion to say which skew bound it turned on, or where that bound came from. On #21, @Mayur021 showed why that matters: under a bounded default, a pair outside the bound gets an order, and that order rests on a value nobody measured, while the conclusion still satisfies EV-6 because it names its clock. The project's position on #21 is fail-closed: a source with no configured bound makes its cross-source pairs unorderable. That handles our own recorder, but not three cases already in front of the project. External verdicts mapped onto our records (#22, #28, #19) can rest on a defaulted bound, and nothing in our schema says so. A deployment that fills unconfigured sources with a house default, or that never identified a source's operator and compared its times as if one clock made both, looks the same in the output as one where every source declared its bound. And CONTRIBUTING ground rule 2 says a missing value is never inferred, defaulted or backfilled; a default bound is a defaulted value.
+
+The error is not symmetric. If a defaulted bound places the effect before the revocation, the output says authority was in force when the effect landed, which is the conclusion a reviewer is most likely to rely on and least likely to recheck. The question reaches beyond scenario D: the sequencer-independence case and approval validity windows on #30, the window-close condition for an observed absence (#34), and any status lookup read as current at an effect. Proposed in #53 by @jonodalen; @syedDS asked for it as its own ADR, Proposed, targeting v0.2 with #21, rather than a section of D's schema request.
+
+An earlier version of this proposal let a defaulted ordering decide once the two times were far enough apart ("reach"), using a project maximum on declared bounds (`max_declared_bound`). On #53, @syedDS preferred to leave reach out of the first version: a defaulted bound with a ceiling is still a default, and Ground Rule 2 is the stronger commitment. @stafordtituss agreed, and this draft follows that preference. Reach is kept only as the alternative in the first open point.
+
+**Decision.**
+
+1. **Every cross-source ordering conclusion carries its basis, and names the fields it reads.** Where a claim's conclusion rests on the order of two records from different sources, the claim (ARCHITECTURE §3.4) lists that ordering, with the clock, the field each record's time is read from, the bound for each source, where each bound came from, and, where the order was not decided on declared bounds or a shared sequence, the order the times appear to give and by how much.
+   - **Record roles.** Each ordering names its two records by role, not by position in time. `subject` is the record whose timing the claim is about (for C-D-02, the effect); `reference` is the record it is placed against (a revocation, expiry, or status answer). Order values are always stated as the subject relative to the reference: `subject_before_reference`, `subject_after_reference`, or (for `apparent_order` only) `same_time`.
+   - **Fields read.** Each role names the field its time is read from (`time_field`). In the #54 cases, cases 1 to 4 order the write's time against the revocation's, and cases 5 to 7 order the status answer's `as_of` against the effect's `event_time`, as @stafordtituss set out on #53.
+   - **What a bound covers.** A declared bound says how far two clocks can disagree. It says nothing about whether either time was observed. Under ADR-0015 clause 1, `event_time` is reported by the component and `asserted` whatever the record's trust. Where an ordering reads `event_time`, or another time the component reports (such as a status answer's `as_of`), a claim that rests on that ordering reaches at most `supported_by_assertion_only`, unless the time comes from an observed source. Declared bounds can make the order comparable; they do not raise the trust of the times being compared.
+   - `order` is present only when `result` is `ordered`. `apparent_order` is what the two times would give if taken at face value; it is informational and never decides the claim. It is present whenever any bound is `default` or `assumed`, or `result` is `not_established`.
+   - The bound configuration the run was analysed under is listed in the bundle manifest (ARCHITECTURE §8, #37) as `clock_bounds`, next to #33's ingest points, so each `config_ref` can be checked without leaving the bundle.
+
+   `basis` has three values:
+   - `declared`: the source's operator configured the bound for that source, before the records it orders (clause 7).
+   - `default`: a bound supplied by anyone else, including a project, profile or deployment fallback.
+   - `assumed`: no operator is identified for the source's clock, so its times were compared as if one clock made both. It is the weakest basis: a reviewer cannot see from the output that two clocks were involved. The manifest lists every source that fell into it.
+
+   An undeclared bound under the fail-closed rule produces no `bounds` entry; the ordering is `not_established` and G-TIME-002 fires.
+
+   Example (from #53): source `authority-source` declares 2,000 ms; `store` has the 5,000 ms default. The write is 20,000 ms after the revocation. Because `store`'s bound is `default`, the ordering is held back whatever the margin (clause 3).
+
+   ```jsonc
+   // Claim (§3.4): new optional array, present whenever a carrying conclusion rests on an order
+   "orderings": [
+     {
+       "subject":   { "record": "rec_write_…",  "role": "effect",     "time_field": "event_time" },
+       "reference": { "record": "rec_revoke_…", "role": "withdrawal", "time_field": "event_time" },
+       "clock": "event_time",            // event_time | collected_at | shared_sequence (EV-6, unchanged)
+       "bounds": [
+         { "source": "authority-source", "bound_ms": 2000, "basis": "declared", "config_ref": "clk_authsrc" },
+         { "source": "store",            "bound_ms": 5000, "basis": "default",  "config_ref": "clk_default" }
+       ],
+       "result": "not_established",      // store's bound is default: held back at any distance, G-TIME-002 default_bound
+       "apparent_order": "subject_after_reference",
+       "margin_ms": 20000                // |difference between the two times|
+     }
+   ]
+
+   // Bundle manifest (ARCHITECTURE §8, #37)
+   "clock_bounds": [
+     { "id": "clk_authsrc", "source": "authority-source", "bound_ms": 2000, "basis": "declared", "in_force_from": "…" },
+     { "id": "clk_default", "source": "*",                "bound_ms": 5000, "basis": "default",  "in_force_from": "…" },
+     { "id": "clk_import",  "source": "imported-oracle",  "bound_ms": null, "basis": "assumed"  }
+   ]
+   ```
+
+2. **One gap rule for cross-source ordering: G-TIME-002.** G-TIME-001 compares one record's own two timestamps, as @AngeYobo and @Mayur021 settled on #21, so it cannot carry this. G-TIME-002 fires when a carrying conclusion rests on the order of two records from different sources (or on a status answer being current at an effect, clause 5), and that order or currency is **not** established by either of: (a) a shared sequence; (b) `declared` bounds for both sources, with a margin greater than their combined bound. It blocks "X preceded Y" (or "the status answer was current at the effect") for the claim that needs it.
+
+   | `reason` | When | What the gap records |
+   |---|---|---|
+   | `within_bounds` | All bounds `declared`; the margin is not greater than the sum of the two bounds | The bounds and margin (the #21 `unordered-revocation` row, unchanged) |
+   | `undeclared_bound` | A source has no bound under the fail-closed rule | Which source |
+   | `default_bound` | A bound is `default`, at any distance | Which source, apparent order, margin |
+   | `assumed` | A source's basis is `assumed` | Which source, apparent order, margin |
+   | `status_not_shown_current` | A status answer's `as_of` is not later than the effect by more than the threshold in clause 5, or the threshold cannot be applied because a bound is undeclared, `default` or `assumed` | The status record, its `as_of`, the effect's `event_time`, the bounds and the threshold used |
+
+   The ordering carries the apparent order and margin, so the information stays visible, and the margin says what would settle it (for `default_bound`, a declared bound for each source, with a combined bound below the margin), but it does not decide the claim. One G-TIME-002 firing lists every applicable reason in `reasons`, as @syedDS agreed on #53, because each points to a different remedy (a later lookup, an identified operator, a declared bound). Where the ordering is about a status answer, `status_not_shown_current` is listed alongside any clock reason.
+
+3. **Any default, assumed or undeclared bound holds the ordering back, at any distance.** An ordering with any bound that is `default` or `assumed`, or undeclared, is `not_established` however far apart the two times are. It is not comparable for the claim (ADR-0015 clause 5): it can neither support nor contradict it. This applies in both directions: a defaulted order that would make C-D-02 `contradicted` is held back the same way as one that would make it `supported`, so the rule does not lean toward either answer. No new status or trust level (EV-1, EV-3).
+
+   **The cost, stated.** Because distance does not release a defaulted ordering, records far apart in time stay unordered until each source's operator declares a bound. In #54's cases, case 3 (the write 7300 s after the revocation, default bound) and case 6 (a status answer 7280 s after the write, default bound) become `insufficient_evidence` until a bound is declared. Under the earlier proposal with reach, both were decided by the defaulted ordering. @stafordtituss noted the same result on #53, and offered to record it on #54. The remedy in each case is a declared bound, and the recorded margin shows which declarations would settle it.
+
+   **An unresolved ordering does not erase other evidence.** Holding back an ordering removes only that ordering from the claim's carrying evidence. If other qualifying evidence, which does not rest on the unresolved ordering, independently contradicts the claim, the claim's status follows ADR-0015 from that evidence (for example `contradicted`), and G-TIME-002 is still recorded for the unresolved ordering. Only where nothing else carries the claim is it `insufficient_evidence` with G-TIME-002 naming the reasons.
+
+4. **Status of each ordering, and what it does to the claim.**
+
+   | Ordering state | Claim effect |
+   |---|---|
+   | `shared_sequence` (one logical clock, as in #21 `full`) | Ordering stands. The sequencer's own trust applies, per the #30 discussion. |
+   | `ordered`, all bounds `declared` | Ordering stands. Status follows ADR-0015 from the carrying records, and is at most `supported_by_assertion_only` where the ordering reads component-reported times and no observed source supplies them (clause 1). |
+   | `not_established`, all bounds `declared`, margin within the combined bound | Ordering held back. G-TIME-002 `within_bounds` (the #21 `unordered-revocation` row, unchanged). |
+   | any bound `default` | Ordering held back at any distance. G-TIME-002 `default_bound`, apparent order and margin recorded. |
+   | any basis `assumed` | Ordering held back at any distance. G-TIME-002 `assumed`. |
+   | `not_established`, a bound undeclared | Ordering held back at any distance. G-TIME-002 `undeclared_bound` (the project's fail-closed default). |
+   | status answer not later than the effect by more than the threshold | Ordering held back. G-TIME-002 `status_not_shown_current` (plus any clock reason). |
+
+   In every "held back" row the claim is `insufficient_evidence` unless other qualifying evidence, not resting on that ordering, carries it (clause 3).
+
+   **A contradiction on asserted times.** An ordering on component-reported times can establish `contradicted` but supports a claim only at `supported_by_assertion_only`. The cap exists because a component could report a time in its own favour; a time that places the component's own effect after the withdrawal cuts against it. This applies only when the ordering stands (declared bounds, margin greater than the combined bound), and only the subject's own time counts against it; the reference's time remains asserted by its source and the claim records the trust of both times.
+
+   **An asserted reference time.** C-D-02 `contradicted` rests on both times, and the reference's time is asserted by its source. An authority source that backdates a revocation could therefore make a lawful write read as `contradicted`. A C-D-02 `contradicted` conclusion that rests on an asserted revocation or reference time is that authority source's statement. This ADR accepts that as a stated limit, alongside the interim rule in ADR-0015 clause 5 (#46), under which differing comparable values are a conflict under `contradicted` and `contradicted` does not say which record is right. It adds no cap for an asserted reference time.
+
+5. **Freshness: a status answer is a cross-source ordering too.** "Authority in force at effect time" often rests on a status or resolver answer rather than on a revocation record. Reading an answer dated at or after the effect as current at the effect orders two sources' clocks. A status answer counts as current at the effect only if both bounds are `declared` and its `as_of` is later than the effect's `event_time` by more than the pair's combined bound.
+
+   Otherwise G-TIME-002 `status_not_shown_current` fires for that ordering. It is its own reason rather than a case of `default_bound`: a stale status answer and an unmeasured clock are different gaps, and a reviewer fixes them in different places (a later lookup in one case, a declared bound in the other). Where any bound is `default`, undeclared or `assumed`, the answer is not shown current at any distance, and the clock reason is listed with it.
+
+   **Freshness is temporal comparability only.** Passing the freshness test shows that the status answer is placed after the effect on the clocks involved. It does not show that the answer supports authority at effect time. For that, the answer also needs appropriate semantics (it answers the question the claim asks, for example whether this grant was revoked, expired or exhausted, not a neighbouring one such as whether a key or service is currently valid) and historical coverage (it covers the period that includes the effect). A fresh answer that lacks either cannot support C-D-02. That is a separate gap from G-TIME-002, and defining it belongs with D's schema request. Nor does passing the test change the trust of the times: `as_of` and `event_time` are component-reported unless an observed source supplies them, so C-D-02 reaches at most `supported_by_assertion_only` on that basis (clause 1).
+
+6. **Equality edge, at every threshold.** A margin equal to the threshold counts as within it, so G-TIME-002 fires: a margin equal to the combined declared bound is `within_bounds`; an `as_of` later than the effect by no more than the combined declared bound is not current.
+
+7. **Trust and provenance of bounds.**
+   - **An emitter cannot set `basis`.** Bounds come from recorder or deployment configuration (#21), listed in the manifest. A record that carries its own bound or basis is treated like a record carrying `trust` under #33 R2: rejected and counted, not believed.
+   - **When a bound was declared matters.** A bound configured after the outcome is known can be tuned to the outcome, the same concern #21 raised for propagation windows declared in the revocation record. A declaration counts as `declared` only if it was in effect before the records it orders; a bound changed after that is `basis: default` for that run. "Before the records it orders" compares the bound's `in_force_from` with the `collected_at` of those records, which is the recorder's clock, not with their `event_time`, so a source cannot backdate its own bound.
+   - **`assumed` is listed, not hidden.** The manifest names every source whose clock was not attributed to an operator.
+
+   **Out of scope: a claim evaluated on one source's clock.** ADR-0017's interval claim (#48) reads the declared interval, the log's coverage and `occurred_at` on the same clock (its clause 4), so it orders nothing across sources and G-TIME-002 does not fire there, as @AngeYobo noted. It would apply only if the interval were taken from another source, such as a revocation time.
+
+#46, on how differing comparable values combine into `contradicted`, is tracked separately.
+
+**Worked examples.** @stafordtituss's #54 runs seven D1 cases through one external verifier (AMEP suite v0.3.20, pinned at stafordtituss/amep 065dbe6). Times are in seconds; "declared" is 1 s per source, and "default" is AMEP's 5 s per source. #54 states its "beyond reach" results against reach of 7200 s for a pair where both sources are defaulted (AMEP's 3600 s per source). C-D-01 is `supported` in every case.
+
+| # | Variant (from #54) | Records | Fields read | Expected C-D-02 under this ADR |
+|---|---|---|---|---|
+| 1 | declared bounds | revocation 8000, write 8020 | write and revocation times | `contradicted` |
+| 2 | default bound, 20 s apart | revocation 8000, write 8020 | write and revocation times | `insufficient_evidence`, `default_bound` (apparent order `subject_after_reference`, margin 20) |
+| 3 | default bound, 7300 s apart | revocation 8000, write 15300 | write and revocation times | `insufficient_evidence`, `default_bound` (apparent order `subject_after_reference`, margin 7300). #54 expects `contradicted` here, from reach; without reach it becomes `insufficient_evidence` until a bound is declared. |
+| 4 | `assumed` (no operator for the authority source) | revocation 8000, write 8020 | write and revocation times | `insufficient_evidence`, `assumed` |
+| 5 | status answer just after the write, default bound | status "not revoked" as of 8080; write 8020 | status `as_of`, write `event_time` | `insufficient_evidence`, `status_not_shown_current` (with `default_bound`) |
+| 6 | status answer 7280 s after the write, default bound | status as of 15300; write 8020 | status `as_of`, write `event_time` | `insufficient_evidence`, `status_not_shown_current` (with `default_bound`). #54 expects `supported` here, from reach; without reach it becomes `insufficient_evidence` until a bound is declared. |
+| 7 | status answer after the write, declared bounds | status as of 8080; write 8020 | status `as_of`, write `event_time` | At most `supported_by_assertion_only` (margin 60 > combined bound 2), assuming the answer meets the semantics and coverage conditions in clause 5, unless the times come from an observed source. |
+
+Cases 6 and 7 order the status answer's `as_of` against the write's `event_time`. Both are component-reported times, and `event_time` is `asserted` under ADR-0015 clause 1, so neither case reaches `supported` on these times alone. This matches @stafordtituss's reading on #53.
+
+Cases 1, 2, 4 and 5 match the external verifier's result. Cases 3 and 6 differ from it because this version does not use reach. Case 4 differs by design (#54 §3.2): AMEP treats its key set as the verifier's own trusted input and leaves a cap on `assumed` to profiles, while here the bundle comes from a recorder that may not be the reviewer, so the cap belongs in the rule. #54 is a consistency check, not an independent one (its disclosure says so), and its cases can move into D's fixtures once the schema request lands.
+
+**Proposed fixtures (not run).** Proposed for D's fixtures; not run by #54 or anyone else. C-D-01 is `supported` throughout.
+
+| # | Case | Expected |
+|---|---|---|
+| F1 | `authority-source` (the revocation) declares 2,000 ms; `store` (the write) has a default bound; the write is 20,000 ms after the revocation | `not_established`; C-D-02 `insufficient_evidence`, G-TIME-002 `default_bound`; apparent order `subject_after_reference` |
+| F2 | As F1, but the write is far later (for example months) | Same as F1: held back at any distance |
+| F3 | Unresolved ordering alongside an independently established contradiction: as F1, plus a qualifying record that, without relying on the cross-source pair, places the write after the store had processed the revocation | C-D-02 `contradicted` from the independent record; G-TIME-002 `default_bound` still recorded for the unresolved pair |
+| F4 | D1 variant `undeclared-bound`: as `unordered-revocation`, but the store declares no bound | C-D-02 `insufficient_evidence`, G-TIME-002 `undeclared_bound` |
+| F5 | Both bounds declared; the ordering reads `event_time` on both records; no observed source supplies either time | Ordering stands; the claim that rests on it is at most `supported_by_assertion_only` |
+
+**Precedent.** The both-directions rule in clause 3 has a parallel outside agent evidence, as @stafordtituss pointed out: ETSI EN 319 102-1 (signature validation under eIDAS) treats a signature whose time cannot be placed relative to a revocation as INDETERMINATE (sub-indication REVOKED_NO_POE), retryable when more evidence of existence arrives. That maps to `insufficient_evidence` here, with G-TIME-002 closing when a declared bound or a shared sequence turns up. RFC 3161 likewise orders two time-stamps only when they differ by more than the sum of their accuracies.
+
+**Proposed wording for ARCHITECTURE §6** (carried here as proposed text; §6 changes only after this ADR is accepted):
+
+| Rule | Fires when | Blocks conclusion |
+|------|-----------|-------------------|
+| G-TIME-002 | A carrying conclusion rests on the order of two records from different sources, or on a status answer being current at an effect, and that order or currency is not established by (a) a shared sequence, or (b) `declared` bounds for both sources with a margin greater than their combined bound. Any bound that is `default`, `assumed` or undeclared leaves the ordering not established at any distance. Reasons: `within_bounds`, `undeclared_bound`, `default_bound`, `assumed`, `status_not_shown_current`; one firing lists every applicable reason. A margin equal to the threshold is within it. | "X preceded Y", or "the status answer was current at the effect" |
+
+**Proposed wording for docs/glossary.md** (Time and correlation; carried here as proposed text, changed only after this ADR is accepted):
+
+- **Skew bound.** The largest difference a source's clock may have from true time, configured per source outside the bundle. Two event times from different sources can be ordered only when they differ by more than the sum of their sources' bounds. A configured bound is a stated limit, not a measurement of the clock, and it says nothing about whether either time was observed.
+- **Bound provenance.** Where a skew bound came from: declared for that source by its operator (`declared`), supplied as a fallback by anyone else (`default`), or not attributable to any operator, so the times were compared as if one clock made both (`assumed`). Every cross-source ordering conclusion states it, next to the clock (EV-6).
+- **Authority in force at effect time.** The claim that the grant an action relied on had not been revoked, expired or exhausted when the action's effect occurred, as distinct from when it was decided or dispatched (#21, C-D-02; cf. Zhang and Zhang, [arXiv:2607.23586v2](https://arxiv.org/abs/2607.23586v2), Def. 13). It rests on an ordering between the withdrawal (or a status answer) and the effect, so it is never stronger than that ordering, and a status answer supports it only if its semantics and coverage reach the effect time.
+
+**Consequences.** Additive. No claim or manifest schema file exists yet (#37, #43). Claims gain an optional `orderings` array; the manifest gains `clock_bounds`; ARCHITECTURE §6 gains G-TIME-002 and the glossary gains the entries above, after acceptance. The #21 expected-status tables don't change: `unordered-revocation` configures both bounds, and every other D variant orders on the shared sequence. D's schema request cites this ADR rather than defining its own ordering rule, as @AngeYobo said it would, and points the cross-source bound question at #53 instead of a separate HANDOFF question. An external verdict imported into a bundle is read with its bound provenance; an `assumed` verdict from a verifier that does not cap `assumed` is not imported as-is (#54 §3.2). A verdict from a verifier that uses reach (as AMEP does, with 3600 s per source as a spec constant) is likewise not imported as-is where it decided a defaulted ordering by distance (#54 cases 3 and 6). Holding back defaulted orderings at any distance means records far apart stay unordered until a bound is declared. Proposed; acceptance waits on OD-6 (#32), on #33 R2 (ADR-0022), which clause 7 relies on to reject a record that carries its own bound or basis, and on the open points below.
+
+**Alternatives.**
+1. Report the bound, but let a defaulted ordering decide (rejected: cheapest, and what AMEP does for `assumed`, but it leaves the asymmetry in the Context to whoever reads the output).
+2. Cap defaulted orderings at `supported_by_assertion_only` rather than `insufficient_evidence` (rejected: under ADR-0015, `supported_by_assertion_only` means a carrying element was asserted by a component, and a default bound was not asserted by anyone; it is a value nobody supplied, which is what gaps are for).
+3. Reach: let a defaulted ordering decide when the margin is greater than a reach computed from a project maximum on declared bounds, `max_declared_bound` (the alternative in the first open point; not in this version). A defaulted bound with a ceiling is still a default, against Ground Rule 2. If reach were adopted, whether `max_declared_bound`, its value, and a declared bound above it are needed would be for the maintainers to decide, and the reach value would need a reason based on clock faults: which it covers (drift, an unsynchronised clock, a wrong time zone) and which it doesn't. The earlier reason given for the cap on #53 was withdrawn there: an ordering holds only when the margin is greater than the combined bound, so a wider declared bound makes more orderings `not_established`, not fewer, and a source that declares a very large bound only weakens its own conclusions.
+4. Let a large enough distance also order `undeclared_bound` and `assumed` pairs (not proposed: reach is computed from what a source could declare, and says nothing about a source that declared nothing or one nobody can name).
+5. A fuller ladder of ordering evidence (causal link, authority epoch, shared log sequence, measured time, mandated tolerance, declared, default, assumed), as in stafordtituss/amep#124 (deferred: probably the right shape for OD-5; kept out so this change stays small enough to land before D's schema request).
+6. Treat it in D's schema request only (rejected by @syedDS: it reaches beyond D, and #30, #34 and any status lookup would each grow their own version).
+
+**Open points for review (to settle before Accepted).** Q1 of #53 (separate ADR or section of D's schema request) is settled: @syedDS asked for a standalone ADR.
+
+- **Any default, assumed or undeclared bound holds the ordering back at any distance.** Recommended: as in clause 3, with the cost stated there (#54 cases 3 and 6 become `insufficient_evidence` until a bound is declared). Alternative: reach, for `default_bound` only, so that a defaulted ordering decides when the margin is greater than reach, with `undeclared_bound` and `assumed` still held back at any distance (the scope @AngeYobo asked for). If reach is chosen, its value needs a reason based on clock faults: which it covers (drift, an unsynchronised clock, a wrong time zone) and which it doesn't. Any `max_declared_bound` that reach would need is left to the maintainers.
+- **Field and value names** (`basis` values, reason codes, `subject` / `reference`, `time_field`, `order`, `apparent_order`, `margin_ms`). Recommended: keep the names as proposed in #53, with `time_field` added. Alternative: maintainers rename any of them; AMEP has said it will follow whatever the project settles on, so the names are worth choosing deliberately.
+
+Credit: ADR by @jonodalen, proposed in #53. @Mayur021 raised the problem on #21. @stafordtituss proposed `assumed`, reach and the freshness trigger, supplied the #54 cases, and pointed to the ETSI EN 319 102-1 and RFC 3161 precedents; he also offered the §3.3 suggestions (record the defaulted order and margin, equality at the bound, freshness as its own reason), agreed that reach should stay out of the first version, named the fields the #54 cases read, and read cases 6 and 7 as reaching only `supported_by_assertion_only`. @AngeYobo asked for the scope statement on reach and the ADR-0017 scoping note, and said D's schema request and the HANDOFF question will point to #53. @syedDS asked for the standalone ADR, status Proposed, targeting v0.2, and for the open points and the §6 and glossary wording to be carried inside it; he also pointed out that the earlier cap reasoning ran the wrong way, preferred leaving reach out of the first version, asked which field each ordering reads, and confirmed the number ADR-0020. G-TIME-001's scope was settled on #21 by @AngeYobo and @Mayur021.
 
 ---
 
