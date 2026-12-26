@@ -11,7 +11,7 @@ import jsonschema
 import pytest
 from pydantic import ValidationError
 
-from agentic_evidence.model.bundle_manifest import BundleManifest
+from agentic_evidence.model import BundleManifest
 from agentic_evidence.model.strict_json import load_record_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
