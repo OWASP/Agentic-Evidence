@@ -1,0 +1,12 @@
+{
+  "blocks_conclusion": "invocation was authorized",
+  "gap_id": "",
+  "missing": "authz.decision with matching invocation_id",
+  "rule_id": "G-AUTHZ-001",
+  "run_id": "run_fx_0001",
+  "schema_version": "0.1.0",
+  "severity": "high",
+  "subject_record_ids": [
+    "rec_fx_0001"
+  ]
+}

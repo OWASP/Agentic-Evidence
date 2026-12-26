@@ -27,13 +27,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
+import sys
 from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # Digest fields are "sha256:" followed by sixty four lowercase hex characters.
 _DIGEST = r"^sha256:[0-9a-f]{64}$"
@@ -45,8 +47,8 @@ Digest = Annotated[str, Field(pattern=_DIGEST, max_length=71)]
 # value as a real datetime. ``format: date-time`` alone is not enforced by
 # default in either place, so the pattern is the enforcement.
 _RFC3339_UTC = re.compile(
-    r"\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])"
-    r"T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?Z"
+    r"[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"
+    r"T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?Z"
 )
 
 
@@ -203,7 +205,7 @@ class Trace(_Strict):
 
     trace_id: str = Field(min_length=1)
     span_id: str = Field(min_length=1)
-    parent_span_id: str | None = None
+    parent_span_id: Annotated[str, Field(min_length=1)] | None = None
 
 
 class Correlation(_Strict):
@@ -371,6 +373,39 @@ class EvidenceRecord(_Strict):
         """Both timestamps use the one RFC 3339 UTC form the examples use."""
         return _validate_rfc3339_utc(value)
 
+    @model_validator(mode="after")
+    def _reject_explicit_null_tap_descriptor_digest(self) -> EvidenceRecord:
+        """Absent is allowed on a tap invocation, explicit ``null`` is not.
+
+        The schema forbids the field entirely on a tap ``tool.invocation``
+        (presence, not value), so a field written as ``null`` on the wire must
+        fail here even though the field type allows null elsewhere. Checking
+        ``model_fields_set`` separates a written ``null`` from an absent field,
+        which the field value alone cannot do. Non-null values are still
+        rejected by ``model_post_init``.
+        """
+        if self.source.channel is not SourceChannel.INTERCEPTION:
+            return self
+        if self.kind is not RecordKind.TOOL_INVOCATION:
+            return self
+        if not isinstance(self.payload, ToolInvocationPayload):
+            return self
+        if (
+            "descriptor_digest" in self.payload.model_fields_set
+            and self.payload.descriptor_digest is None
+        ):
+            raise ValueError(
+                "payload.descriptor_digest must be absent on a tap tool invocation, not null"
+            )
+        if (
+            "descriptor_digest" in self.correlation.model_fields_set
+            and self.correlation.descriptor_digest is None
+        ):
+            raise ValueError(
+                "correlation.descriptor_digest must be absent on a tap tool invocation, not null"
+            )
+        return self
+
     def model_post_init(self, __context: object) -> None:
         """Enforce payload kind and the trust rules that follow from the channel."""
         expected = _KIND_TO_PAYLOAD[self.kind]
@@ -462,22 +497,52 @@ def canonical_json(value: object) -> str:
     formatting). It matches the procedure the examples used: sorted keys and
     ``","`` / ``":"`` separators, so hashing a parsed record reproduces its digest.
     Pass the parsed JSON object, not a model, when the distinction between an
-    explicit empty list and an absent field matters.
+    explicit empty list and an absent field matters. Non-finite numbers,
+    non-string keys and integers too large to serialize raise instead of
+    emitting invalid or lossy JSON.
     """
     as_plain = _to_plain(value)
-    return json.dumps(as_plain, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(
+        as_plain, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
 
 
 def _to_plain(value: object) -> object:
-    """Convert models and enums to JSON ready Python values."""
+    """Convert models, enums and mappings to JSON ready Python values.
+
+    Any ``Mapping`` is accepted, as the digest helpers annotate. Object keys
+    must already be strings: coercing them would silently collide (``1`` and
+    ``"1"``), so a non-string key raises ``TypeError``.
+    """
     if isinstance(value, BaseModel):
         return {k: _to_plain(v) for k, v in value.model_dump(mode="json").items()}
     if isinstance(value, StrEnum):
         return str(value)
-    if isinstance(value, dict):
-        return {str(k): _to_plain(v) for k, v in value.items()}
+    if isinstance(value, Mapping):
+        plain: dict[str, object] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise TypeError(
+                    f"canonical JSON object keys must be strings, got {type(key).__name__}"
+                )
+            plain[key] = _to_plain(item)
+        return plain
     if isinstance(value, (list, tuple)):
         return [_to_plain(v) for v in value]
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        limit = sys.get_int_max_str_digits()
+        if limit and abs(value) >= 10**limit:
+            raise ValueError(
+                f"integer too large to serialize as canonical JSON "
+                f"(exceeds the {limit}-digit limit)"
+            )
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("canonical JSON cannot represent non-finite numbers (NaN or infinity)")
+        return value
     return value
 
 

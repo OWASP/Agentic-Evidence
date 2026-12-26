@@ -17,6 +17,7 @@ from typing import Any
 
 import jsonschema
 import pytest
+from pydantic import ValidationError
 
 from agentic_evidence.model.record import EvidenceRecord, RunStartPayload
 from agentic_evidence.model.strict_json import load_record_json
@@ -94,6 +95,13 @@ def test_invalid_fixture_rejected_by_schema_and_model(
         ("collected_at", "2026-01-01 00:00:01Z", False),
         ("event_time", "2026-01-01T24:00:01Z", False),
         ("collected_at", "2026-13-01T00:00:01Z", False),
+        ("event_time", "\u0663026-01-15T12:30:45.123Z", False),
+        ("event_time", "2026-\u066301-15T12:30:45.123Z", False),
+        ("event_time", "2026-01-\u06635T12:30:45.123Z", False),
+        ("event_time", "2026-01-15T\u06632:30:45.123Z", False),
+        ("event_time", "2026-01-15T12:\u066330:45.123Z", False),
+        ("event_time", "2026-01-15T12:30:\u06635.123Z", False),
+        ("event_time", "2026-01-15T12:30:45.\u066323Z", False),
     ],
     ids=[
         "event_time_no_fraction",
@@ -104,6 +112,13 @@ def test_invalid_fixture_rejected_by_schema_and_model(
         "collected_at_space_separator",
         "event_time_hour_24",
         "collected_at_month_13",
+        "event_time_non_ascii_year",
+        "event_time_non_ascii_month",
+        "event_time_non_ascii_day",
+        "event_time_non_ascii_hour",
+        "event_time_non_ascii_minute",
+        "event_time_non_ascii_second",
+        "event_time_non_ascii_fraction",
     ],
 )
 def test_timestamp_format_agrees_between_schema_and_model(
@@ -119,6 +134,27 @@ def test_timestamp_format_agrees_between_schema_and_model(
     else:
         with pytest.raises((ValueError, TypeError)):
             EvidenceRecord(**mutated)
+
+
+@pytest.mark.parametrize(
+    "position",
+    [0, 5, 8, 11, 14, 17, 20],
+    ids=["year", "month", "day", "hour", "minute", "second", "fraction"],
+)
+def test_non_ascii_digit_anywhere_fails_the_rfc3339_check(position: int) -> None:
+    """A non-ASCII digit at any position fails the pattern check, not only parsing.
+
+    The Arabic-Indic digit (written as an escape so the diff shows it) must be
+    rejected by the RFC 3339 pattern itself: if a digit class in the model
+    pattern regressed to a Unicode-aware class, the value would instead fail
+    later as a calendar datetime and this message assertion would fail.
+    """
+    valid = "2026-01-15T12:30:45.123Z"
+    mutated = copy.deepcopy(_load(EXAMPLES_DIR / "run.start--agent-runtime--asserted.json"))
+    mutated["event_time"] = valid[:position] + "\u0663" + valid[position + 1 :]
+    with pytest.raises(ValidationError) as excinfo:
+        EvidenceRecord(**mutated)
+    assert "must be RFC 3339 UTC with a Z suffix" in str(excinfo.value)
 
 
 @pytest.mark.parametrize(
