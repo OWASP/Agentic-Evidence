@@ -16,6 +16,7 @@ Nothing here is a decision or an implemented capability, and nothing here propos
 
 - "Zero findings" is the count a scanner reported, and nothing more. It does not say which files were inspected or what they were checked against.
 - Those two facts have to be stated separately. Where either statement is missing, the answer is unknown. It must not be filled in as the clean case.
+- For claims about what the scanner did, §3 uses only the scanner's own record. Counting the recorder tap's record too would make both claims in case 2 `supported` even though the tap saw only the report.
 - v0.1 has no dedicated field for either fact. Written as v0.1 records, the cases below are all valid and differ only in their digests, and `ae inspect` prints the same report for each of them.
 - When the per-file record is missing, no v0.1 gap rule fires because of it.
 - The coverage idea in ADR-0017 does work for inspections, as a limit on what was looked at. Two parts of ADR-0017 do not carry over: the scanner is usually the only witness to its own inspection, and zero findings is not an `absent` effect.
@@ -115,6 +116,12 @@ v0.1 defines neither claim.
 | 4a | `supported_by_assertion_only` | `contradicted` |
 | 4b | `supported_by_assertion_only` | `contradicted` |
 | 2, 4a or 4b without `list` | `supported_by_assertion_only` | `insufficient_evidence` |
+
+The table assumes that each claim's selector admits only the scanner's own `tool.result` (`asserted`), as allowed by proposed ADR-0015 clause 4(b).
+The recorder tap in §8 observed the report pass by. It did not see the scanner apply the rules or look up either file.
+
+If the selector also admitted the tap's `tool.result`, both records would supply the same `output_digest`.
+Under clause 4(c), the element would take the higher trust level, `observed`. Both claims in case 2 would then read `supported` instead of `supported_by_assertion_only`.
 
 Here `contradicted` means that the scanner's own report conflicts with the claim about its coverage. It says nothing bad about the files.
 
