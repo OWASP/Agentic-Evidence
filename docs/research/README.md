@@ -15,3 +15,4 @@ Each one states the question, method, sources, findings, and limitations, and li
 - [G-TIME-002 cases from an external verifier: bound provenance, reach, and status freshness](g-time-002-cases-from-an-external-verifier.md) (#53, #21)
 - [Who actually replied? Identity and request linkage in agent handoffs](agent-handoff-reply-identity.md) (#64, #26)
 - [Trust vocabulary crosswalk: our trust levels and claim statuses against other agent-evidence vocabularies](trust-vocabulary-crosswalk.md) (#34)
+- [Is a fixed "reference only; no action, approval or verification performed" reply evidence about approval or verification?](fixed-reference-only-reply-evidence.md) (#84)
