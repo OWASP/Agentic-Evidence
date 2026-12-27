@@ -10,9 +10,10 @@ from __future__ import annotations
 import re
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, field_validator, model_validator
+from pydantic import AfterValidator, BeforeValidator, Field, field_validator, model_validator
 
 from agentic_evidence.model.record import _Strict, _to_seed_int
+from agentic_evidence.model.versioning import require_supported_schema_version
 
 _SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 # Flat file name inside the bundle (SE-5): no separators, no leading dot.
@@ -87,7 +88,8 @@ FileEntries = Annotated[
 class BundleManifest(_Strict):
     """Evidence bundle manifest (``manifest.json``), schema v0.1.0."""
 
-    schema_version: Literal["0.1.0"]
+    # Any patch release of this build's MAJOR.MINOR (ADR-0021).
+    schema_version: Annotated[str, AfterValidator(require_supported_schema_version)]
     run_id: str = Field(max_length=128)
     scenario: str = Field(max_length=128)
     variant: str = Field(max_length=128)
