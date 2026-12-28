@@ -14,3 +14,4 @@ Each one states the question, method, sources, findings, and limitations, and li
 - [Attempt, arrival and action at a boundary: one worked example from an agent study](attempt-arrival-and-action-at-a-boundary.md) (#24)
 - [G-TIME-002 cases from an external verifier: bound provenance, reach, and status freshness](g-time-002-cases-from-an-external-verifier.md) (#53, #21)
 - [Who actually replied? Identity and request linkage in agent handoffs](agent-handoff-reply-identity.md) (#64, #26)
+- [Trust vocabulary crosswalk: our trust levels and claim statuses against other agent-evidence vocabularies](trust-vocabulary-crosswalk.md) (#34)
