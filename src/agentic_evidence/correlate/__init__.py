@@ -14,14 +14,18 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
 
-from agentic_evidence.model import EvidenceRecord, RecordKind
-from agentic_evidence.model.record import TrustLevel
+from agentic_evidence.model import EvidenceRecord
+from agentic_evidence.model.record import (
+    AgentDecisionPayload,
+    AuthzDecisionPayload,
+    ToolInvocationPayload,
+    ToolResultPayload,
+    TrustLevel,
+)
 
 ReferenceField = Literal["trace.parent_span_id", "correlation.caused_by"]
 
-_INVOCATION_KINDS = frozenset(
-    {RecordKind.AUTHZ_DECISION, RecordKind.TOOL_INVOCATION, RecordKind.TOOL_RESULT}
-)
+type ReferenceValue = str | tuple[str, ...]
 
 
 @dataclass(frozen=True, order=True)
@@ -63,6 +67,19 @@ class UnresolvedReference:
 
 
 @dataclass(frozen=True)
+class MismatchedReference:
+    """Conflicting copies of a field, or an invocation ID on an unrelated kind.
+
+    A payload value of None means this kind has no invocation ID field.
+    """
+
+    record_id: str
+    field: Literal["invocation_id", "caused_by"]
+    correlation_value: ReferenceValue
+    payload_value: ReferenceValue | None
+
+
+@dataclass(frozen=True)
 class CorrelationResult:
     """Immutable explicit links and indexes for the records of one run."""
 
@@ -71,14 +88,16 @@ class CorrelationResult:
     invocation_groups: Mapping[str, tuple[EvidenceRecord, ...]]
     causal_edges: tuple[CausalEdge, ...]
     unresolved_references: tuple[UnresolvedReference, ...]
+    mismatched_references: tuple[MismatchedReference, ...]
+    missing_invocation_ids: tuple[str, ...]
 
 
 def link_records(records: Sequence[EvidenceRecord]) -> CorrelationResult:
     """Return links declared by records from one run.
 
-    Only ``trace.parent_span_id``, ``correlation.invocation_id`` and
-    ``correlation.caused_by`` are read. Input order and timestamps do not affect
-    the result. Missing targets are reported without removing the declared link.
+    Links come from trace and correlation. Payload copies serve only to report
+    disagreements. Each distinct cause per record yields one edge. Missing targets
+    are reported alongside the declared links. Input order and time are immaterial.
     A missing invocation ID is never inferred, and a reused ID is not split into
     guessed calls. Gap rules classify those conditions later.
 
@@ -91,17 +110,29 @@ def link_records(records: Sequence[EvidenceRecord]) -> CorrelationResult:
     records_by_id = {record.record_id: record for record in ordered}
     mutable_spans: dict[SpanKey, list[EvidenceRecord]] = defaultdict(list)
     mutable_invocations: dict[str, list[EvidenceRecord]] = defaultdict(list)
+    mismatches: list[MismatchedReference] = []
+    missing_ids: list[str] = []
 
     for record in ordered:
         span = SpanKey(record.trace.trace_id, record.trace.span_id)
         mutable_spans[span].append(record)
         invocation_id = record.correlation.invocation_id
-        if invocation_id is not None and record.kind in _INVOCATION_KINDS:
+        payload = record.payload
+        if isinstance(payload, (AuthzDecisionPayload, ToolInvocationPayload, ToolResultPayload)):
+            if invocation_id is None:
+                missing_ids.append(record.record_id)
+                continue
             mutable_invocations[invocation_id].append(record)
-
-    records_by_span = _freeze_index(mutable_spans)
-    invocation_groups = _freeze_index(mutable_invocations)
-    known_spans = records_by_span.keys()
+            if invocation_id != payload.invocation_id:
+                mismatches.append(
+                    MismatchedReference(
+                        record.record_id, "invocation_id", invocation_id, payload.invocation_id
+                    )
+                )
+        elif invocation_id is not None:
+            mismatches.append(
+                MismatchedReference(record.record_id, "invocation_id", invocation_id, None)
+            )
 
     parent_links: list[ParentLink] = []
     causal_edges: list[CausalEdge] = []
@@ -112,7 +143,7 @@ def link_records(records: Sequence[EvidenceRecord]) -> CorrelationResult:
         if parent_span_id is not None:
             parent = SpanKey(record.trace.trace_id, parent_span_id)
             parent_links.append(ParentLink(record.record_id, parent))
-            if parent not in known_spans:
+            if parent not in mutable_spans:
                 unresolved.append(
                     UnresolvedReference(
                         record.record_id,
@@ -121,7 +152,15 @@ def link_records(records: Sequence[EvidenceRecord]) -> CorrelationResult:
                     )
                 )
 
-        for caused_by_record_id in sorted(record.correlation.caused_by):
+        causes = set(record.correlation.caused_by)
+        payload = record.payload
+        if isinstance(payload, AgentDecisionPayload) and causes != set(payload.caused_by):
+            mismatches.append(
+                MismatchedReference(
+                    record.record_id, "caused_by", record.correlation.caused_by, payload.caused_by
+                )
+            )
+        for caused_by_record_id in sorted(causes):
             causal_edges.append(CausalEdge(record.record_id, caused_by_record_id, record.trust))
             if caused_by_record_id not in records_by_id:
                 unresolved.append(
@@ -134,10 +173,12 @@ def link_records(records: Sequence[EvidenceRecord]) -> CorrelationResult:
 
     return CorrelationResult(
         parent_links=tuple(parent_links),
-        records_by_span=records_by_span,
-        invocation_groups=invocation_groups,
+        records_by_span=_freeze_index(mutable_spans),
+        invocation_groups=_freeze_index(mutable_invocations),
         causal_edges=tuple(causal_edges),
         unresolved_references=tuple(unresolved),
+        mismatched_references=tuple(mismatches),
+        missing_invocation_ids=tuple(missing_ids),
     )
 
 
@@ -156,16 +197,15 @@ def _validate_input(records: Sequence[EvidenceRecord]) -> None:
 def _freeze_index[Key](
     mutable: Mapping[Key, list[EvidenceRecord]],
 ) -> Mapping[Key, tuple[EvidenceRecord, ...]]:
-    frozen = {
-        key: tuple(sorted(group, key=lambda record: record.record_id))
-        for key, group in mutable.items()
-    }
+    # Both indexes were populated in record ID order.
+    frozen = {key: tuple(group) for key, group in mutable.items()}
     return MappingProxyType(frozen)
 
 
 __all__ = [
     "CausalEdge",
     "CorrelationResult",
+    "MismatchedReference",
     "ParentLink",
     "SpanKey",
     "UnresolvedReference",

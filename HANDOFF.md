@@ -79,10 +79,7 @@ Work strictly in order. Don't start a milestone until the previous one's accepta
 **Accept when:** running S1 twice with the same seed yields byte-identical `records.jsonl`; a record with an invalid schema is rejected and counted; `runtime-only` records are all `asserted`; the two interleaved calls stay distinct by `invocation_id` alone.
 
 ### M3 — Correlation, gap rules, claims, S2, S3
-- [ ] `correlate/` graph from explicit fields only. The early #67 slice now links parent
-  spans, groups invocation records, preserves asserted `caused_by` edges, and reports
-  unresolved references. Missing IDs remain ungrouped and reused IDs remain visible in
-  their group for later gap rules. Descriptor and identity links remain deferred.
+- [ ] `correlate/` graph from explicit fields only. Record linking (#67) is an early slice and can start now.
 - [ ] All v0.1 gap rules (ARCHITECTURE §6) with positive/negative tests.
 - [ ] Claim evaluators: authorization, influence, descriptor-identity, outcome.
 - [ ] Outcome test: a `tool.result` that reports success supports only "the tool reported success", not that the work was done or had an effect.
@@ -175,6 +172,7 @@ Append one entry per working session. Newest first.
 
 | Date | Who | What changed | Next |
 |------|-----|-------------|------|
+| 2026-12-30 | Codex | PR #114 (#67) review fixes: `link_records` reports conflicting payload and correlation values for `invocation_id` and `caused_by`, flags ignored invocation IDs and lists records missing an invocation ID. Repeated causes produce one edge per distinct target per record. Tests check that each edge carries the asserting record's trust. | M3 gap rules can use these reports to evaluate conflicting or missing evidence. |
 
 | 2026-12-23 | jonodalen | Research write-up `docs/research/trust-vocabulary-crosswalk.md` (#34) and index line in `docs/research/README.md`: our trust levels and claim statuses set against the vocabularies of AAT, Brömme, APE, ACS, AMEP, SLSA, in-toto, PROV-DM and the contributor inputs on #34, with the governing principle that an external result is related to a claim status only after the proposition, its evidence requirements and the scope of the check are named; contributor classifications kept in their own column; proposed glossary "Not to be confused with" lines (§5) and proposed handling of unmapped outcome words (§6, input for #6); worked examples in §7, including @ntekno-labs's healthcare AI example; research draft, no schema or milestone change | Maintainer review; §5 lines into `docs/glossary.md` if adopted; corrections from row owners as follow-up PRs (§9) |
 | 2026-12-22 | AngeYobo | HANDOFF Q4 row: states that Q4 compares one record's own two timestamps and points cross-source ordering to ADR-0020 (#79), so answering Q4 does not read as settling it (#21). No milestone state change | Q4 at M3; ADR-0020 review |

@@ -11,6 +11,7 @@ import pytest
 
 from agentic_evidence.correlate import (
     CausalEdge,
+    MismatchedReference,
     ParentLink,
     SpanKey,
     UnresolvedReference,
@@ -105,6 +106,63 @@ def test_examples_have_expected_explicit_links() -> None:
         CausalEdge("rec_ex_0014", "rec_ex_0009", TrustLevel.ASSERTED),
     )
     assert result.unresolved_references == ()
+    assert result.mismatched_references == ()
+    assert result.missing_invocation_ids == ()
+
+
+def test_causal_edge_carries_the_asserting_records_trust_in_both_directions() -> None:
+    path = EXAMPLES_DIR / "tool.invocation--recorder-tap--observed.json"
+    raw = load_record_json(path.read_bytes())
+    raw["correlation"]["caused_by"] = ["rec_asserted"]
+    observed = EvidenceRecord.model_validate(raw)
+    asserted = _record(
+        "rec_asserted", "span_a", run_id=observed.run_id, caused_by=[observed.record_id]
+    )
+
+    result = link_records([observed, asserted])
+
+    assert result.causal_edges == (
+        CausalEdge("rec_asserted", observed.record_id, TrustLevel.ASSERTED),
+        CausalEdge(observed.record_id, "rec_asserted", TrustLevel.OBSERVED),
+    )
+
+
+def test_duplicate_cause_is_reported_once_per_asserting_record() -> None:
+    record = _record("rec_action", "span_action", caused_by=["rec_missing", "rec_missing"])
+    result = link_records([record])
+
+    assert result.causal_edges == (CausalEdge("rec_action", "rec_missing", TrustLevel.ASSERTED),)
+    assert result.unresolved_references == (
+        UnresolvedReference("rec_action", "correlation.caused_by", "rec_missing"),
+    )
+
+
+def test_agent_decision_compares_distinct_causes() -> None:
+    path = EXAMPLES_DIR / "agent.decision--agent-runtime--asserted.json"
+    raw = load_record_json(path.read_bytes())
+    raw["correlation"]["caused_by"] = ["rec_b", "rec_a", "rec_b"]
+    raw["payload"]["caused_by"] = ["rec_a", "rec_b"]
+    record = EvidenceRecord.model_validate(raw)
+
+    result = link_records([record])
+
+    assert result.mismatched_references == ()
+    assert [edge.caused_by_record_id for edge in result.causal_edges] == ["rec_a", "rec_b"]
+
+
+def test_agent_decision_reports_disagreement_and_links_only_correlation_targets() -> None:
+    path = EXAMPLES_DIR / "agent.decision--agent-runtime--asserted.json"
+    raw = load_record_json(path.read_bytes())
+    raw["correlation"]["caused_by"] = ["rec_corr"]
+    raw["payload"]["caused_by"] = ["rec_payload"]
+    record = EvidenceRecord.model_validate(raw)
+
+    result = link_records([record])
+
+    assert result.causal_edges == (CausalEdge(record.record_id, "rec_corr", record.trust),)
+    assert result.mismatched_references == (
+        MismatchedReference(record.record_id, "caused_by", ("rec_corr",), ("rec_payload",)),
+    )
 
 
 def test_missing_parent_span_is_reported_without_dropping_link() -> None:
@@ -189,12 +247,15 @@ def test_nearby_records_without_explicit_link_fields_are_not_linked() -> None:
 def test_non_invocation_kind_does_not_join_invocation_group() -> None:
     raw = copy.deepcopy(_raw_example())
     raw.update(record_id="rec_start", run_id="run_test_0001")
-    raw["correlation"]["invocation_id"] = "inv_payload_only"
+    raw["correlation"]["invocation_id"] = "inv_ignored"
     record = EvidenceRecord.model_validate(raw)
 
     result = link_records([record])
 
     assert result.invocation_groups == {}
+    assert result.mismatched_references == (
+        MismatchedReference("rec_start", "invocation_id", "inv_ignored", None),
+    )
 
 
 def test_invocation_group_reads_correlation_not_payload() -> None:
@@ -207,6 +268,9 @@ def test_invocation_group_reads_correlation_not_payload() -> None:
     result = link_records([record])
 
     assert list(result.invocation_groups) == ["inv_correlation"]
+    assert result.mismatched_references == (
+        MismatchedReference(record.record_id, "invocation_id", "inv_correlation", "inv_payload"),
+    )
 
 
 def test_missing_invocation_id_is_not_inferred_from_payload_or_arguments() -> None:
@@ -229,6 +293,7 @@ def test_missing_invocation_id_is_not_inferred_from_payload_or_arguments() -> No
     result = link_records([first, second])
 
     assert result.invocation_groups == {}
+    assert result.missing_invocation_ids == ("rec_invocation_a", "rec_invocation_b")
 
 
 def test_reused_invocation_id_remains_visible_in_one_group() -> None:
