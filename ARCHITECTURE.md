@@ -106,12 +106,15 @@ All objects are defined in `schemas/evidence/v0.1/*.schema.json` (canonical, ADR
 ### 3.3 Gap
 
 ```jsonc
-{ "gap_id": "gap_…", "run_id": "run_…", "rule_id": "G-AUTHZ-001",
+{ "schema_version": "0.1.0",
+  "gap_id": "gap_…", "run_id": "run_…", "rule_id": "G-AUTHZ-001",
   "subject_record_ids": ["rec_…"],
   "missing": "authz.decision with matching invocation_id",
   "blocks_conclusion": "invocation was authorized",
   "severity": "high" }            // high = blocks a security conclusion; low = degrades it
 ```
+
+Defined by `schemas/evidence/v0.1/gap.schema.json`. All fields are required and no others are allowed. `rule_id` matches `G-<FAMILY>-<NNN>`; `subject_record_ids` may be empty, for a gap about a record that does not exist, but may not repeat an ID. Gaps are analyzer output only and are never ingested, and they carry no `trust` because they are not evidence.
 
 ### 3.4 Claim
 
