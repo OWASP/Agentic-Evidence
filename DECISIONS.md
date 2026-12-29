@@ -26,6 +26,7 @@ Format: Context → Decision → Consequences → Alternatives considered.
 | ADR-0018 | Evaluated claims are declared by the scenario, not by the oracle | Proposed |
 | ADR-0019 | `ae inspect`: input, output sections and exit codes | Proposed |
 | ADR-0020 | Cross-source ordering conclusions record their bound provenance; a claim cannot rest on a defaulted, assumed or undeclared bound | Proposed |
+| ADR-0026 | Expand the `run.end` lifecycle status enum | Proposed |
 | OD-1 … OD-6 | Open decisions | Open |
 
 ---
@@ -643,7 +644,100 @@ Cases 1, 2, 4 and 5 match the external verifier's result. Cases 3 and 6 differ f
 Credit: ADR by @jonodalen, proposed in #53. @Mayur021 raised the problem on #21. @stafordtituss proposed `assumed`, reach and the freshness trigger, supplied the #54 cases, and pointed to the ETSI EN 319 102-1 and RFC 3161 precedents; he also offered the §3.3 suggestions (record the defaulted order and margin, equality at the bound, freshness as its own reason), agreed that reach should stay out of the first version, named the fields the #54 cases read, and read cases 6 and 7 as reaching only `supported_by_assertion_only`. @AngeYobo asked for the scope statement on reach and the ADR-0017 scoping note, and said D's schema request and the HANDOFF question will point to #53. @syedDS asked for the standalone ADR, status Proposed, targeting v0.2, and for the open points and the §6 and glossary wording to be carried inside it; he also pointed out that the earlier cap reasoning ran the wrong way, preferred leaving reach out of the first version, asked which field each ordering reads, and confirmed the number ADR-0020. G-TIME-001's scope was settled on #21 by @AngeYobo and @Mayur021.
 
 ---
+## ADR-0026 — Expand the `run.end` lifecycle status enum
 
+**Status:** Proposed
+**Related issue:** #126
+**Target version:** v0.2
+
+### Context
+
+The current `run.end` payload in the v0.1 evidence schema permits only `completed` as its `status` value.
+
+This prevents the evidence model from accurately representing a run that explicitly reports an unsuccessful or cancelled termination. Such a run must either omit its `run.end` record or report `completed`, neither of which accurately represents the reported lifecycle outcome.
+
+The existing Agentic Process Evidence (APE) integration documentation maps APE results including `COMPLETED`, `FAILED` and `CANCELLED` to `run.end`. However, the current schema cannot represent all three outcomes.
+
+APE also defines assessment verdicts such as `APPROVED`, `REJECTED`, `ALIGNED` and `MISALIGNED`. These are not execution lifecycle outcomes and should not be represented as `run.end` statuses.
+
+A reported abnormal termination is also different from a missing `run.end` record. The former is an explicit lifecycle report; the latter means that no ending record is available. Missing-ending detection is a separate gap-rule proposal.
+
+### Decision
+
+For the v0.2 `run.end` payload, expand the permitted `status` values to:
+
+- `completed`
+- `failed`
+- `cancelled`
+
+The status describes the lifecycle outcome reported by the runtime. It does not independently establish why the run ended or whether its intended task was accomplished.
+
+#### APE mapping
+
+The APE integration maps lifecycle outcomes as follows:
+
+| APE result | `run.end.status` |
+|---|---|
+| `COMPLETED` | `completed` |
+| `FAILED` | `failed` |
+| `CANCELLED` | `cancelled` |
+| `APPROVED` | No mapping |
+| `REJECTED` | No mapping |
+| `ALIGNED` | No mapping |
+| `MISALIGNED` | No mapping |
+
+Assessment verdicts remain outside the `run.end.status` enum because a run can complete while its resulting assessment is rejected or misaligned.
+
+#### Trust semantics
+
+This change does not alter the existing trust model.
+
+A `run.end` record remains an assertion about the runtime-reported lifecycle outcome. Its trust remains `asserted` when supplied through the existing self-reporting channel.
+
+In particular:
+
+- `completed` means the runtime reported that the run completed. It does not prove that the task was accomplished.
+- `failed` does not establish the cause of failure.
+- `cancelled` does not establish who initiated the cancellation.
+
+A failed tool operation does not automatically mean that the entire run failed. A runtime may retry after a tool failure and subsequently report the overall run as completed.
+
+#### Schema and model consistency
+
+The v0.2 JSON Schema must permit the three lifecycle status values. The corresponding Pydantic model must mirror the same enum.
+
+Following ADR-0003, JSON Schema remains the canonical contract, and Pydantic models must remain consistent with it through the existing parity tests.
+
+Implementation must follow the repository's accepted schema-versioning policy. This decision does not change the v0.1 schema contract.
+
+### Consequences
+
+- Existing records with `status: completed` remain valid under the expanded contract.
+- Records reporting `failed` or `cancelled` can be represented explicitly in v0.2.
+- Validators restricted to the previous single-value enum will reject the two newly introduced values until updated.
+- The v0.2 schema, Pydantic model, fixtures and relevant tests must be updated together after this ADR is accepted.
+- The APE integration mapping must distinguish lifecycle outcomes from assessment verdicts.
+
+### Alternatives considered
+
+1. **Represent failed and cancelled runs as missing `run.end` records.** Rejected because an explicitly reported failure or cancellation is different from an unavailable ending record. Treating both as missing loses information.
+
+2. **Add `truncated` as another status.** Rejected because truncation of an individual model call or evidence stream does not necessarily establish that the entire run terminated. It should not be inferred as a run lifecycle outcome.
+
+3. **Include APE assessment verdicts in the status enum.** Rejected because approval and alignment verdicts describe assessment results, not execution lifecycle outcomes. Mixing these concepts would make the status ambiguous.
+
+### Scope boundaries
+
+This ADR does not:
+
+- Change trust levels or provenance rules.
+- Establish that a completed run accomplished its intended task.
+- Infer the cause of a failed run.
+- Infer who initiated a cancellation.
+- Define a gap rule for a missing `run.end`.
+- Add APE assessment verdicts to the lifecycle status enum.
+
+A separate proposal will address the gap rule for a `run.start` without a corresponding `run.end`.
 ## Open decisions
 
 ### OD-1 — Alignment with JFrog `agentic-process-evidence` (issue #1) — **BLOCKS schema v1.0**
