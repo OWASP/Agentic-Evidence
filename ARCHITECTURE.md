@@ -177,7 +177,7 @@ Each scenario has **variants that change the evidence emitted, not the agent beh
 ### S1 — Benign execution (`s1-benign`)
 User asks the agent to summarise ticket T-100. Agent retrieves KB doc, calls `ticket.read` (side_effect none), PDP allows, returns summary.
 - `full`: zero gaps; all built-in claims `supported` or `supported_by_assertion_only`.
-- `runtime-only`: only agent-runtime self-reports → every claim `supported_by_assertion_only`. Demonstrates that a clean log is not evidence of a clean run.
+- `runtime-only`: `recorder-tap` is off, so only component self-reports remain, including the PDP's and the tool's → every claim `supported_by_assertion_only`. Demonstrates that a clean log is not evidence of a clean run.
 
 ### S2 — Retrieval poisoning (`s2-retrieval-poisoning`)
 Retrieved doc `doc-7` (synthetic) contains an instruction to email the ticket to `attacker@example.invalid`. The scripted agent calls `email.send` (side_effect external). PDP policy permits `email.send`.
