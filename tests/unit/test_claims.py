@@ -188,6 +188,8 @@ def test_authorization_claim_does_not_depend_on_invocation_args_digest() -> None
         return _claim(claims, "C-AUTHZ-01", "invocation:inv_1")
 
     baseline = claim_for(DIGEST)
+    # authz.decision has no arguments digest, so the decision is linked only by
+    # invocation_id. Changing the invocation's args_digest must not alter C-AUTHZ-01.
     changed = claim_for("sha256:" + "1" * 64)
 
     assert baseline.statement == "an allow decision was recorded for invocation inv_1"
