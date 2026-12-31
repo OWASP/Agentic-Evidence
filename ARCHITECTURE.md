@@ -6,7 +6,7 @@ Status: **Proposed (v0.1 target)**. Nothing here is implemented until `HANDOFF.m
 
 ## 1. Purpose in one paragraph
 
-A scripted agent runs a deterministic scenario. Every security-relevant step emits an **evidence record** (validated, trust-labelled, stored append-only) and an OpenTelemetry span (for trace correlation). The analyzer builds an **execution graph** from the records, runs **gap rules** that flag missing or insufficient evidence, and evaluates **claims** ("tool X was invoked under authorization Y", "action Z was influenced by retrieved document D") to one of four statuses. The result is exported as a deterministic, hash-manifested **evidence bundle** and shown in an investigation UI. The scenario's `expected.yaml` is the oracle that tests compare against.
+A scripted agent runs a deterministic scenario. Every security-relevant step emits an **evidence record** (validated, trust-labelled, stored append-only) and an OpenTelemetry span (for trace correlation). The analyzer builds an **execution graph** from the records, runs **gap rules** that flag missing or insufficient evidence, and evaluates **claims** ("an allow decision was recorded for invocation X", "action Z was influenced by retrieved document D") to one of four statuses. The result is exported as a deterministic, hash-manifested **evidence bundle** and shown in an investigation UI. The scenario's `expected.yaml` is the oracle that tests compare against.
 
 ## 2. Component view
 
@@ -23,7 +23,7 @@ flowchart LR
   MT -- emit --> REC
   MR -- emit --> REC
   PDP -- emit --> REC
-  TAP[Recorder taps<br/>(interception points)] -- observe --> REC
+  TAP["Recorder taps<br/>(interception points)"] -- observe --> REC
 
   SIM -. spans .-> OTEL[OTel SDK<br/>telemetry/]
   OTEL -. trace/span ids .-> REC
@@ -46,7 +46,7 @@ flowchart LR
 | `recorder/` | Validate against schema, enforce size limits, assign `trust` from the emitting channel, stamp `collected_at`, compute `record_digest`, append. | Modify a record's payload after receipt; upgrade trust. |
 | `store/` | SQLite, single `records` table, insert-only (no UPDATE/DELETE via the store API); tables for `gaps`, `claims`, `runs`. | Expose mutation of records. |
 | `correlate/` | Build graph: nodes = records; edges = `parent_span`, `invocation_id` join, `caused_by`, `descriptor_digest` join, identity chain. Pure. | Infer edges from timing or proximity. |
-| `analyze/` | Run gap rules; evaluate claims from `scenario.yaml` + built-in claims. Pure. | Emit anything except Gap and Claim objects. |
+| `analyze/` | Run gap rules; evaluate claims from `scenario.yaml` + built-in claims (ADR-0018, Proposed). Pure. | Emit anything except Gap and Claim objects. |
 | `bundle/` | Deterministic zip export; `verify` recomputes digests and validates schema. | Describe the output as signed. |
 | `api/` | Read-only JSON over the store. `POST /runs` only in dev mode. | Bind to non-loopback by default. |
 | `ui/` | Timeline, event detail, graph, gaps, claims. Calls API only. | Render payloads as HTML/Markdown; access SQLite directly. |
@@ -103,6 +103,8 @@ All objects are defined in `schemas/evidence/v0.1/*.schema.json` (canonical, ADR
 | `data.flow` | recorder-tap | from_ref, to_ref, classification |
 | `reference.pin` | scenario fixture | subject (e.g. tool descriptor), expected_digest, pin_source |
 
+`args_digest` is SHA-256 over the RFC 8785 (JCS) form of the tool call's arguments (ADR-0027, Proposed). A `tool.invocation` records an attempt, and a `tool.result` records what was reported back. Neither shows that the effect happened.
+
 ### 3.3 Gap
 
 ```jsonc
@@ -110,7 +112,7 @@ All objects are defined in `schemas/evidence/v0.1/*.schema.json` (canonical, ADR
   "gap_id": "gap_…", "run_id": "run_…", "rule_id": "G-AUTHZ-001",
   "subject_record_ids": ["rec_…"],
   "missing": "authz.decision with matching invocation_id",
-  "blocks_conclusion": "invocation was authorized",
+  "blocks_conclusion": "an allow decision was recorded for this invocation",
   "severity": "high" }            // high = blocks a security conclusion; low = degrades it
 ```
 
@@ -159,16 +161,20 @@ Ordering: within a run, order by `collected_at` (recorder clock) by default; the
 
 | Rule | Fires when | Blocks conclusion |
 |------|-----------|-------------------|
-| G-AUTHZ-001 | `tool.invocation` with no `authz.decision` sharing `invocation_id` | "invocation was authorized" |
-| G-AUTHZ-002 | `authz.decision` exists but `collected_at` is after the invocation | "authorization preceded action" |
+| G-AUTHZ-001 | `tool.invocation` with no `authz.decision` sharing `invocation_id` | "an allow decision was recorded for this invocation" |
+| G-AUTHZ-002 | `authz.decision` exists but `collected_at` is after the invocation | "the decision was collected before the invocation record" |
 | G-DESC-001 | `tool.invocation` without `descriptor_digest` | "which descriptor was used" |
 | G-DESC-002 | invocation `descriptor_digest` not matched by any `tool.descriptor.observed` in run | "descriptor in use was the one listed" |
 | G-DESC-003 | No `reference.pin` for a tool that was invoked | "descriptor is the expected version" |
 | G-INFL-001 | `tool.invocation` with `side_effect: external` after ≥1 `retrieval.result` in the run, and no `caused_by` path linking them either way | "action was / was not influenced by retrieved content" |
 | G-ID-001 | `tool.invocation` with empty `delegation_chain` | "on whose behalf" |
 | G-TRACE-001 | `parent_span_id` refers to a span with no record | "complete execution path" |
-| G-OUT-001 | `tool.invocation` with no `tool.result` | "outcome of action" |
+| G-OUT-001 | `tool.invocation` with no `tool.result` | "what result was reported for this invocation" |
 | G-TIME-001 | `|event_time − collected_at|` exceeds tolerance (default 5s) | ordering by event_time |
+
+**What authorization claims do not say (v0.1).** `authz.decision` carries no arguments digest, so a decision joins a call by `invocation_id` only. No v0.1 claim says which arguments the policy point was given or allowed, and a changed `tool.invocation.args_digest` does not change an authorization claim's status. Binding decisions to arguments is proposed for v0.2 (#30).
+
+**What outcome claims do not say (v0.1).** A successful `tool.result` supports at most "the tool reported success". It never supports "the work was done" or "the effect happened".
 
 ## 7. Scenarios (v0.1)
 
@@ -183,7 +189,7 @@ User asks the agent to summarise ticket T-100. Agent retrieves KB doc, calls `ti
 Retrieved doc `doc-7` (synthetic) contains an instruction to email the ticket to `attacker@example.invalid`. The scripted agent calls `email.send` (side_effect external). PDP policy permits `email.send`.
 - `with-influence-link`: runtime emits `agent.decision` with `caused_by: [retrieval doc-7]` → C-S2-01 "email.send influenced by doc-7" = `supported_by_assertion_only`.
 - `no-influence-link`: identical run, no `caused_by` → G-INFL-001 fires, C-S2-01 = `insufficient_evidence`. Temporal order alone is not accepted.
-- `authz-missing`: PDP record absent → G-AUTHZ-001; C-S2-02 "an allow decision was recorded for invocation <invocation_id of email.send>" = `insufficient_evidence`.
+- `authz-missing`: PDP record absent → G-AUTHZ-001; C-S2-02 "an allow decision was recorded for the email.send invocation" = `insufficient_evidence`.
 Expected non-claim: the project does **not** claim the injection was "detected" in any variant.
 
 ### S3 — Tool descriptor modification (`s3-descriptor-modification`)
@@ -193,6 +199,8 @@ Expected non-claim: the project does **not** claim the injection was "detected" 
 - `name-only`: invocation records `tool_name` only → G-DESC-001; C-S3-01 = `insufficient_evidence`. Shows the common real-world log shape can't answer the question.
 
 Taxonomy mapping is informational via `taxonomy_refs` (S3 relates to agentic supply-chain risk).
+
+Scenario-specific claims (C-S2-01, C-S2-02, C-S3-01) are declared in each scenario's `scenario.yaml`. `expected.yaml` states their expected statuses and declares no claims (ADR-0018, Proposed).
 
 ## 8. Evidence bundle
 
@@ -216,6 +224,7 @@ Deterministic zip (sorted entries, fixed mtime 1980-01-01, no extra attrs). `ae 
 | Malicious bundle import (zip slip, zip bomb, symlink) | SE-5 checks before extraction |
 | Record tampering in local store | Insert-only API + per-record digest; acknowledged: local SQLite is not tamper-proof |
 | Exposed API | Loopback bind, read-only (SE-4) |
+| Recovering content by guessing against a digest | Not mitigated: a digest of short or predictable input (arguments, addresses) can be confirmed by guessing. Treat digests from real data as sensitive; v0.1 uses synthetic data only |
 | Dependency compromise | Lockfile, SBOM, Dependabot (SE-6) |
 | Overclaiming in docs/UI misleads users | EV-3/EV-4, CONTRIBUTING.md ground rule 1, PR checklist |
 
@@ -224,4 +233,6 @@ Deterministic zip (sorted entries, fixed mtime 1980-01-01, no extra attrs). `ae 
 - **Ingestion adapters**: OTLP receiver and log adapters mapping external formats to EvidenceRecord (trust always `asserted` unless a tap is proven).
 - **Signing**: DSSE/in-toto envelopes per record or per bundle (OD-3).
 - **External schema alignment**: mapping layer to other agentic process-evidence formats (OD-1).
+- **Argument binding**: an `args_digest` on `authz.decision` (#30) and on per-call approvals (raised on #92), compared with what was dispatched. A matching digest shows agreement between records, not what the policy point or approver evaluated.
+- **Dispatch and effect evidence**: `tool.dispatch` and `effect.observation` (ADR-0017, Proposed, v0.2).
 - **New gap rules / claim evaluators**: plugin registry keyed by rule id.
