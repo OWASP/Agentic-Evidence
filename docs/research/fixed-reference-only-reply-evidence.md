@@ -15,13 +15,15 @@ Nothing here is a decision or an implemented capability, and nothing here propos
 
 **Disclosure:** SYNTH_SHAI, the offline Android project whose code lookup is the example here, is my own project (MIT License). This write-up was prepared with AI assistance. It maps SYNTH_SHAI onto the v0.1 record model. It does not propose adopting SYNTH_SHAI or copying its code or tests into this repository.
 
+**Author's design rule (SYNTH_SHAI).** In SYNTH_SHAI, nothing passes a 144 HOLD without human approval. This includes, but is not limited to, AI advancement and recurring permissions: an automatically generated approval cannot, by default, pass a prohibited function. This is a rule of my own project, not a proposal for this repository.
+
 "AR §n" below means a section of [ARCHITECTURE.md](../../ARCHITECTURE.md). A bare "§n" is a section of this write-up.
 
 **Short answer:**
 
 - Under EV-2 and [AR §4](../../ARCHITECTURE.md#4-trust-model), a component's statement about its own behaviour is `asserted`. A fixed reply from the lookup can support "the assistant said X" at best as `supported_by_assertion_only`. It cannot support a claim that approval or verification happened, or that it did not.
 - The sentence "no action, approval or verification performed" is a statement by the same application about itself. [ADR-0017](../../DECISIONS.md#adr-0017--dispatch-and-independent-effect-evidence) clause 2 (Proposed) says a refusal record supports neither "the call was not dispatched" nor "the handler did not execute". My reading, citing clause 1 (attempt, dispatch, receipt and effect are separate claims, and evidence for one does not establish another), is that "the handler did not execute" needs evidence about execution itself, from the executing side at its own trust level. A "no action performed" reply is that kind of self-statement, not such evidence. The lookup is part of the same application that writes the reply.
-- v0.1 has no record kind for an assistant's reply ([AR §3.2](../../ARCHITECTURE.md#32-record-kinds-v01)). The reply text itself has no home in any v0.1 kind, at any of the eight boundaries below. Only the user's input has a nearest kind, `input.received`, and that kind keeps a digest of the input, not the reply.
+- v0.1 has no record kind for an assistant's reply ([AR §3.2](../../ARCHITECTURE.md#32-record-kinds-v01)). The reply text itself has no home in any v0.1 kind, at any of the eight boundaries below. Only the user's input has a nearest kind, `input.received`, and that kind keeps a digest of the input, not the reply. Having no home is a limit of the v0.1 record model, not by itself a Gap or a negative verification signal (§4.2).
 - The 15 unit tests are the source of the synthetic examples. They show what the code returns under test. They are not evidence about any deployed system or any real conversation.
 
 ## 1. Question
@@ -38,7 +40,7 @@ In particular: is a reply that says nothing was approved or verified evidence ab
    - [`android-app/app/src/main/java/org/tuuwanasavi/synthshai/SynthCodeRegistry.kt`](https://github.com/trimblemitch796-cell/SYNTH_SHAI/blob/0d8182c2afef3d3e09799c59a713392427b9b952/android-app/app/src/main/java/org/tuuwanasavi/synthshai/SynthCodeRegistry.kt)
    - [`android-app/app/src/test/java/org/tuuwanasavi/synthshai/SynthCodeRegistryTest.kt`](https://github.com/trimblemitch796-cell/SYNTH_SHAI/blob/0d8182c2afef3d3e09799c59a713392427b9b952/android-app/app/src/test/java/org/tuuwanasavi/synthshai/SynthCodeRegistryTest.kt)
    - For the caller's handling of the return value and the output guard's notice, two neighbouring files at the same commit: [`MainActivity.kt`](https://github.com/trimblemitch796-cell/SYNTH_SHAI/blob/0d8182c2afef3d3e09799c59a713392427b9b952/android-app/app/src/main/java/org/tuuwanasavi/synthshai/MainActivity.kt) and [`OutputGuard.kt`](https://github.com/trimblemitch796-cell/SYNTH_SHAI/blob/0d8182c2afef3d3e09799c59a713392427b9b952/android-app/app/src/main/java/org/tuuwanasavi/synthshai/OutputGuard.kt).
-2. Read the project's own documents on `main` at `9f1bdd3b65586e862cdba2ddc0110cdb3cae80a1` (20 December 2026): AR §3 to §5, EV-2 in [CONSTRAINTS.md](../../CONSTRAINTS.md), and ADR-0017 (Proposed) in [DECISIONS.md](../../DECISIONS.md).
+2. Read the project's own documents on `main` at `9f1bdd3b65586e862cdba2ddc0110cdb3cae80a1` (20 December 2026): AR §3 to §6, EV-1 and EV-2 in [CONSTRAINTS.md](../../CONSTRAINTS.md), and ADR-0017 (Proposed) in [DECISIONS.md](../../DECISIONS.md).
 3. Group the 15 `@Test` methods in `SynthCodeRegistryTest.kt` into eight boundaries, and map each boundary to the v0.1 record kinds (AR §3.2) and to the issues it bears on.
 4. All example inputs below are synthetic strings taken from the test file. No real prompts, user data or production traces are used.
 
@@ -91,7 +93,7 @@ v0.1 has no record kind for an assistant's reply (AR §3.2). The table gives the
 |---|---|---|---|
 | B1. Known code, fixed reply | `input.received` | A digest of the user's input (`input_digest`). | **No home.** The reply text and its HOLD line are the assistant's reply. |
 | B2. Provisional label behind `/code` | `input.received` | A digest of the `/code X` input. | **No home.** Same as B1. |
-| B3. Ordinary or unmatched input gives `null` | `input.received` | A digest of the input. | **No home** for the `null` result. `null` is a return value inside the application; no v0.1 kind records it, and EV-1 keeps missing evidence as a Gap, not a record. |
+| B3. Ordinary or unmatched input gives `null` | `input.received` | A digest of the input. | **No home** for the `null` result. `null` is a return value inside the application; no v0.1 kind records it. |
 | B4. Malformed sequence held as a whole | `input.received` | A digest of the input. | **No home.** "No partial interpretation" is part of the reply text. |
 | B5. Unmatched user text not echoed | `input.received` | A digest of the input. | **No home.** That the reply leaves out the unmatched text is a property of the reply. |
 | B6. Every reply carries the HOLD line | none | — | **No home.** |
@@ -107,7 +109,9 @@ Other v0.1 kinds do not fit the reply either:
 
 So the assistant's reply, the HOLD line, the guard notice and the `null` result all have **no home** in v0.1. Where the input is kept, `input.received` keeps only its digest, so it cannot show which reply, if any, followed.
 
-This is the finding most likely to inform a schema issue. If a later schema version records assistant replies, the B8 example shows one reason to name the producing path: the lookup reply and the output guard notice both start with `144 HOLD`, but they come from different code paths. The lookup's HOLD line continues ` — reference only; ...`; the guard notice continues `: this reply was held by the on-device output guard (...)`. A reader who sees only the first characters cannot tell which path produced the line.
+"No home" describes a limit of the v0.1 record model. It is not a Gap, and it is not evidence either way about whether approval or verification happened. An absent record of an existing kind and a link that matches no record are separate cases (§4.2).
+
+The missing record kind for assistant replies is the finding most likely to inform a schema issue. If a later schema version records assistant replies, the B8 example shows one reason to name the producing path: the lookup reply and the output guard notice both start with `144 HOLD`, but they come from different code paths. The lookup's HOLD line continues ` — reference only; ...`; the guard notice continues `: this reply was held by the on-device output guard (...)`. A reader who sees only the first characters cannot tell which path produced the line.
 
 ### 4.2 What it informs, per boundary
 
@@ -121,6 +125,16 @@ This is the finding most likely to inform a schema issue. If a later schema vers
 | B6. Every reply carries the HOLD line | Yes | No | Yes | The same HOLD sentence appears on every reply, including held and malformed ones. A sentence that is always present cannot mark a particular approval (#76) or a particular outcome (#2). |
 | B7. Lookup exchanges left out of the model's later context | No | Yes | No | The helper pairs a human line with the next line only when that line equals the exact fixed reply for the human line. This is a match on text inside one application, not an explicit link between a report and a request (#77). |
 | B8. Output guard notice; `/codes` saved line | Partly | Partly | Yes | The guard notice is the application's own statement that it held a model reply (#2). Two paths produce lines starting `144 HOLD`, so the prefix alone does not say which component replied or to what (#77). Neither line is an approval record (#76). |
+
+**Missing record kind, missing record, and missing or unmatched link.** Following 3DFoundation's suggestion in [this comment on #84](https://github.com/OWASP/Agentic-Evidence/issues/84#issuecomment-8235832975), the table below keeps three cases apart when a reply with no home is read against [#76](https://github.com/OWASP/Agentic-Evidence/issues/76) and [#77](https://github.com/OWASP/Agentic-Evidence/issues/77):
+
+| Case | What it means in v0.1 |
+|---|---|
+| (i) No record kind exists in v0.1 | For example, the assistant's reply text (AR §3.2; §4.1 above). This is outside what v0.1 can record, and it is not a Gap by itself. |
+| (ii) The kind exists, but a required record is absent | This is a Gap (EV-1). For example, a `tool.invocation` with no `tool.result` (G-OUT-001, AR §6). |
+| (iii) The record exists, but its link is missing or matches nothing | This is a Gap where a rule covers it. For example, a `parent_span_id` that refers to a span with no record (G-TRACE-001, AR §6). For an `approval_id` that is missing or matches no approval record, the gaps are only **proposed in #76**, not v0.1 behaviour. |
+
+None of the three cases, by itself, shows whether approval or verification happened. In particular, a text reply with no home in v0.1 is not a negative verification signal.
 
 ## 5. Limitations
 
