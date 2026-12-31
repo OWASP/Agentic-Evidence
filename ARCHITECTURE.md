@@ -23,7 +23,7 @@ flowchart LR
   MT -- emit --> REC
   MR -- emit --> REC
   PDP -- emit --> REC
-  TAP[Recorder taps<br/>(interception points)] -- observe --> REC
+  TAP["Recorder taps<br/>(interception points)"] -- observe --> REC
 
   SIM -. spans .-> OTEL[OTel SDK<br/>telemetry/]
   OTEL -. trace/span ids .-> REC
