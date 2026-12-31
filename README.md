@@ -60,15 +60,25 @@ Not evaluated
 
 ## Current status
 
-_Last reviewed: 2026-12-26._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-PR record of project state.
+_Last reviewed: 2026-12-30._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-PR record of project state.
 
 | Milestone | Scope | Status |
 |---|---|---|
-| **M0** Repo hygiene and governance | Governance docs, issue forms, CI, secret scanning, Dependabot, doc-link test | Mostly done. Open: recording the ADR acceptance rule from [#32](https://github.com/OWASP/Agentic-Evidence/issues/32) in `DECISIONS.md`, ADR acceptance, remaining repo settings |
-| **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `gap` schema ([#38](https://github.com/OWASP/Agentic-Evidence/issues/38)), `bundle-manifest` schema ([#37](https://github.com/OWASP/Agentic-Evidence/issues/37)). Open: the `claim` schema and model, applying ADR-0015 and ADR-0016 to the record schema, the canonical round-trip test, and the final canonical number format. In review: the `gap` model ([#128](https://github.com/OWASP/Agentic-Evidence/pull/128)), the `bundle-manifest` model ([#127](https://github.com/OWASP/Agentic-Evidence/pull/127)), and the schema versioning policy ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35), [#93](https://github.com/OWASP/Agentic-Evidence/pull/93)) |
-| **M2** Deterministic core, correlation contract, S1 | Clock, IDs, stub agent, recorder, store, S1; a tool boundary interface with a mock tool, and explicit invocation linking across it | Nothing merged yet. The recorder waits for the channel rules in [#33](https://github.com/OWASP/Agentic-Evidence/issues/33), in review in [#119](https://github.com/OWASP/Agentic-Evidence/pull/119). Also in review: clock and IDs ([#110](https://github.com/OWASP/Agentic-Evidence/pull/110)) and the `scenario.yaml` format ([#116](https://github.com/OWASP/Agentic-Evidence/pull/116)) |
-| **M3** Correlation, gap rules, claims, S2/S3 | Gap rules, claim evaluators, S2 and S3 | Nothing merged yet. One early slice, record linking ([#67](https://github.com/OWASP/Agentic-Evidence/issues/67)), is in review in [#114](https://github.com/OWASP/Agentic-Evidence/pull/114). A draft claim evaluator is in [#112](https://github.com/OWASP/Agentic-Evidence/pull/112) |
-| **M4** Reconstruct, bundle, v0.1.0 release | `ae reconstruct` report, evidence bundle, `verify`, getting-started walkthrough, OTel GenAI mapping, SBOM | Not started. The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet. The OTel GenAI mapping doc ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)) is in review in [#83](https://github.com/OWASP/Agentic-Evidence/pull/83) |
+| **M0** Repo hygiene and governance | Governance docs, issue forms, CI, secret scanning, Dependabot, doc-link test | Mostly done. The maintainer still has to set ADR statuses and repo settings |
+| **M1** Schema v0.1 and models | `record`, `gap`, `claim`, `bundle-manifest` schemas; pydantic models; canonical serializer | In progress. Done: `record` schema, its pydantic models, 19 example records, parity and digest tests, `gap` schema, `bundle-manifest` schema, CI on Linux and macOS |
+| **M2** Deterministic core, correlation contract, S1 | Clock, IDs, stub agent, recorder, store, S1; a tool boundary interface with a mock tool, and explicit invocation linking across it | Nothing merged yet. The channel rules the recorder needs are in ADR-0022 (Proposed); [#33](https://github.com/OWASP/Agentic-Evidence/issues/33) stays open until it is accepted |
+| **M3** Correlation, gap rules, claims, S2/S3 | Gap rules, claim evaluators, S2 and S3 | Nothing merged yet |
+| **M4** Reconstruct, bundle, v0.1.0 release | `ae reconstruct` report, evidence bundle, `verify`, getting-started walkthrough, OTel GenAI mapping, SBOM | Not started. The bundle manifest schema exists (M1); nothing writes or verifies a bundle yet |
+
+**Pull requests needed to close each milestone** (v0.1.0 is M0 to M4). A number in brackets is the issue a PR addresses. "No issue yet" means none was found: open one before starting work. Merging these is necessary but may not be sufficient; the acceptance criteria are in [HANDOFF.md](HANDOFF.md).
+
+| Milestone | Open now | Still to be opened |
+|---|---|---|
+| **M0** | None | ADR statuses and the ADR acceptance rule (OD-6) in `DECISIONS.md` (no issue yet). Repo settings are changed outside pull requests |
+| **M1** | [#93](https://github.com/OWASP/Agentic-Evidence/pull/93) schema versioning ([#35](https://github.com/OWASP/Agentic-Evidence/issues/35)); [#128](https://github.com/OWASP/Agentic-Evidence/pull/128) `gap` model ([#89](https://github.com/OWASP/Agentic-Evidence/issues/89)); [#127](https://github.com/OWASP/Agentic-Evidence/pull/127) `bundle-manifest` model | `claim` schema and model (no issue yet); ADR-0015 and ADR-0016 applied to the record schema (no issue yet); final canonical number format (no issue yet); round-trip test ([#123](https://github.com/OWASP/Agentic-Evidence/issues/123)); `make schema-check` (no issue yet) |
+| **M2** | [#110](https://github.com/OWASP/Agentic-Evidence/pull/110) clock and IDs ([#101](https://github.com/OWASP/Agentic-Evidence/issues/101)); [#116](https://github.com/OWASP/Agentic-Evidence/pull/116) `scenario.yaml` format ([#103](https://github.com/OWASP/Agentic-Evidence/issues/103)) | Correlation contract ADR ([#102](https://github.com/OWASP/Agentic-Evidence/issues/102)); scenario loader, then scripted agent, mocks and tool boundary ([#103](https://github.com/OWASP/Agentic-Evidence/issues/103)); ADR-0022 marked Accepted ([#33](https://github.com/OWASP/Agentic-Evidence/issues/33)); telemetry IDs, recorder, store (no issue yet); S1 and `ae run` (no issue yet; determinism check in [#124](https://github.com/OWASP/Agentic-Evidence/issues/124)) |
+| **M3** | [#114](https://github.com/OWASP/Agentic-Evidence/pull/114) record linking ([#67](https://github.com/OWASP/Agentic-Evidence/issues/67)); [#112](https://github.com/OWASP/Agentic-Evidence/pull/112) draft claim evaluator ([#105](https://github.com/OWASP/Agentic-Evidence/issues/105)), needs the M1 `claim` schema | Execution graph ([#104](https://github.com/OWASP/Agentic-Evidence/issues/104)); v0.1 gap rules (no issue yet); influence and descriptor-identity evaluators (no issue yet); S2 and S3 with expected results (no issue yet); `ae analyze` ([#106](https://github.com/OWASP/Agentic-Evidence/issues/106)) |
+| **M4** | [#83](https://github.com/OWASP/Agentic-Evidence/pull/83) OTel GenAI mapping ([#82](https://github.com/OWASP/Agentic-Evidence/issues/82)) | `ae reconstruct` ([#107](https://github.com/OWASP/Agentic-Evidence/issues/107)); deterministic bundles ([#108](https://github.com/OWASP/Agentic-Evidence/issues/108)); `ae verify` and tamper tests ([#109](https://github.com/OWASP/Agentic-Evidence/issues/109)); import hardening (no issue yet); `GETTING_STARTED.md` (no issue yet); SBOM and `v0.1.0` release (no issue yet) |
 
 **Planned after v0.1.0 (not started; each needs its own issue or ADR):**
 
@@ -79,9 +89,9 @@ _Last reviewed: 2026-12-26._ [HANDOFF.md](HANDOFF.md) is the authoritative, per-
 | **M7** Other tool types | v0.3.0 | Skills, in-process function tools, direct HTTP APIs, provider-hosted tools; synthetic scenario S5, a test command that exits cleanly but runs zero tests; a table of what each adapter can and can't observe |
 | **M8** API, UI, Docker Compose | v0.3.0 | Read-only API, investigation UI (OD-2), shareable export, local deployment |
 
-`ae inspect` ([#68](https://github.com/OWASP/Agentic-Evidence/issues/68)) was added ahead of M2 because it only reads records. Its input, output, and exit codes are set out in ADR-0019 ([#69](https://github.com/OWASP/Agentic-Evidence/pull/69)), which is Proposed like every other ADR, so they may still change.
+`ae inspect` was added ahead of M2 because it only reads records. Its input, output, and exit codes are set out in ADR-0019, which is Proposed like every other ADR, so they may still change.
 
-All architecture decisions in [DECISIONS.md](DECISIONS.md) (ADR-0001 to ADR-0020, and ADR-0022) are currently **Proposed**; none is accepted yet. Merging an ADR as Proposed does not mean it is accepted. The record schema doesn't yet apply ADR-0015 and ADR-0016; the [schema README](schemas/evidence/v0.1/README.md#known-differences-from-the-proposed-adrs) lists the differences.
+All architecture decisions in [DECISIONS.md](DECISIONS.md) (ADR-0001 to ADR-0020, ADR-0022 and ADR-0027) are currently **Proposed**; none is accepted yet. Merging an ADR as Proposed does not mean it is accepted. The record schema doesn't yet apply ADR-0015 and ADR-0016; the [schema README](schemas/evidence/v0.1/README.md#known-differences-from-the-proposed-adrs) lists the differences.
 
 **Research published so far** ([docs/research/](docs/research/README.md)):
 
@@ -94,7 +104,7 @@ All architecture decisions in [DECISIONS.md](DECISIONS.md) (ADR-0001 to ADR-0020
 - Bound provenance, reach, and status freshness for event ordering: G-TIME-002 cases from an external verifier.
 - Crosswalk of our trust levels and claim statuses against other agent-evidence vocabularies.
 
-Research write-ups inform schema and scenario decisions. They are not decisions or implemented capabilities. More are in review as pull requests ([#86](https://github.com/OWASP/Agentic-Evidence/pull/86), [#91](https://github.com/OWASP/Agentic-Evidence/pull/91)) and are not part of the project until merged.
+Research write-ups inform schema and scenario decisions. They are not decisions or implemented capabilities. More are in review as pull requests ([#86](https://github.com/OWASP/Agentic-Evidence/pull/86), [#91](https://github.com/OWASP/Agentic-Evidence/pull/91), [#130](https://github.com/OWASP/Agentic-Evidence/pull/130), [#131](https://github.com/OWASP/Agentic-Evidence/pull/131), [#133](https://github.com/OWASP/Agentic-Evidence/pull/133)) and are not part of the project until merged.
 
 ## Initial Scenarios (v0.1)
 
@@ -209,7 +219,7 @@ Contributions are welcome in the following areas:
 - Investigation interface improvements.
 - Automated testing and documentation.
 
-If you find this problem space important, please consider giving the repository a ⭐ GitHub star.
+**If you find this problem space important, please consider giving the repository a ⭐ GitHub star.**
 
 Before starting substantial work:
 
