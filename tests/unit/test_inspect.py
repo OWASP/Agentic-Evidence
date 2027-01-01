@@ -252,12 +252,13 @@ def test_bad_record_is_rejected_and_reading_continues(
     assert _section(report, "Run")[1:] == ["records read:      2", "records rejected:  1"]
 
 
-def test_size_limit_is_inclusive(tmp_path: Path) -> None:
+@pytest.mark.parametrize("ending", [b"\n", b"\r\n", b""], ids=["lf", "crlf", "no-newline"])
+def test_size_limit_is_inclusive(tmp_path: Path, ending: bytes) -> None:
     body = json.dumps(_example("rec_ex_0001")).encode()
     path = tmp_path / "r.jsonl"
-    path.write_bytes(body.ljust(MAX_RECORD_BYTES) + b"\n")
+    path.write_bytes(body.ljust(MAX_RECORD_BYTES) + ending)
     assert _run(path)[0] == 0
-    path.write_bytes(body.ljust(MAX_RECORD_BYTES + 1) + b"\n")
+    path.write_bytes(body.ljust(MAX_RECORD_BYTES + 1) + ending)
     assert _run(path)[0] == 1
 
 

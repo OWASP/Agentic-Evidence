@@ -201,7 +201,7 @@ def _read_lines(stream: BinaryIO) -> Iterator[_Candidate]:
     number = 0
     while chunk := stream.readline(MAX_RECORD_BYTES + 2):
         number += 1
-        body = chunk.removesuffix(b"\n")
+        body = chunk.removesuffix(b"\r\n").removesuffix(b"\n")
         location = f"line {number}"
         if len(body) > MAX_RECORD_BYTES:
             while chunk and not chunk.endswith(b"\n"):
