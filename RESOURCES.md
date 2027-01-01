@@ -94,6 +94,23 @@ A hash can help detect changes only when the comparison value is itself
 trustworthy and protected. A hash alone does not prove who generated a
 record or whether events were omitted.
 
+## Agent-evidence research and drafts
+
+Secondary sources (experimental research and individual submissions), not endorsements.
+
+-   **draft-correctover-ccs (IETF individual submission):**
+    https://datatracker.ietf.org/doc/draft-correctover-ccs/
+    -   Signed evidence receipts for agent tool calls. Not an RFC or
+        IETF endorsement. Published by Correctover, the contributor's
+        organization. A valid receipt signature is signature validity;
+        it does not make a record `verified` here (ARCHITECTURE §4, OD-3).
+-   **Verifier Divergence Corpus (DOI 10.5281/zenodo.24618874):**
+    https://doi.org/10.5281/zenodo.24618874
+    -   Agent-action verification vectors with their own outcome labels
+        (measured/pass, measured/fail, not_measured, verifier_absent),
+        replayable without the publisher. Published by Correctover, the
+        contributor's organization. Its findings are the publisher's own.
+
 ## Related protocols and ecosystems
 
 -   **Model Context Protocol (MCP):** https://modelcontextprotocol.io/
