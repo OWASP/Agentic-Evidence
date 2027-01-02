@@ -145,7 +145,7 @@ The weak-record list is adapted from Sam Timothy's auditor-side contribution wit
 | shared mailbox / service account | Independently attributable person and actor authority. |
 | summary approved, different action executed | Exact display and action linkage; a matching descriptor alone is insufficient. |
 | expired or revoked delegation | Event-time status, trusted time and authority. |
-| one approval reused for several actions | Distinct exact action identities, scope and durable consumption; no second effect inferred. |
+| one approval reused for several actions | Distinct exact action identities, scope and durable consumption; no second effect inferred. One approval covering a fixed list of items is not reuse, as long as each item was on the list and runs only once. |
 | approval created or appended after the action | Causal ordering, independent timing and authorization before first effect. |
 | evidence retained only by executing platform | Independence of observation and trust material; independent storage alone is not independent observation. |
 
