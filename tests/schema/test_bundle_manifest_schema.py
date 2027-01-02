@@ -55,7 +55,7 @@ def test_schema_is_a_valid_draft_2020_12_schema() -> None:
 def test_schema_has_a_urn_id_and_no_remote_refs() -> None:
     raw = SCHEMA_PATH.read_text(encoding="utf-8")
     schema = _load(SCHEMA_PATH)
-    assert schema["$id"] == "urn:owasp:agentic-evidence:schema:evidence:0.1.0:bundle-manifest"
+    assert schema["$id"] == "urn:owasp:agentic-evidence:schema:evidence:0.1:bundle-manifest"
     refs = re.findall(r'"\$ref":\s*"([^"]+)"', raw)
     assert refs, "expected local definitions to be referenced"
     assert all(ref.startswith("#/$defs/") for ref in refs)

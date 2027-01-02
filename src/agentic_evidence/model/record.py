@@ -35,7 +35,17 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+
+from agentic_evidence.model.versioning import require_supported_schema_version
 
 # Digest fields are "sha256:" followed by sixty four lowercase hex characters.
 _DIGEST = r"^sha256:[0-9a-f]{64}$"
@@ -351,7 +361,8 @@ class EvidenceRecord(_Strict):
     ``run.start`` cannot carry an ``authz.decision`` payload.
     """
 
-    schema_version: Literal["0.1.0"]
+    # Any patch release of this build's MAJOR.MINOR (ADR-0021).
+    schema_version: Annotated[str, AfterValidator(require_supported_schema_version)]
     record_id: str = Field(min_length=1)
     run_id: str = Field(min_length=1)
     kind: Annotated[RecordKind, _enum_value(RecordKind)]
